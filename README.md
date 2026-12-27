@@ -4,6 +4,10 @@ Laat zien wat er tussen twee versies van een labprotocol is veranderd, met extra
 
 *English: shows what changed between two versions of a lab protocol, with extra attention to amounts, times and temperatures. Use the English button at the top.*
 
+<!-- screenshots:start -->
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png"><img src="docs/screenshots/overview.png" alt="Twee versies van een verzonnen protocol naast elkaar, met de veranderde hoeveelheden in de middelste kolom" width="1200"></picture>
+<!-- screenshots:end -->
+
 ## Gebruiken
 
 1. Download `Protocol-Comparer.html` bij [Releases](../../releases/latest).

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- CSP -->
+<title>Protocolvergelijker</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <h1 data-t="app"></h1>
+  <div class="tools">
+    <label class="pick"><span class="unseen" data-t="theme"></span><select id="theme"></select></label>
+    <button type="button" id="lang"></button>
+    <button type="button" id="help" data-t="help"></button>
+    <button type="button" id="clear" data-t="clear"></button>
+  </div>
+</header>
+<div id="update" role="status" hidden>
+  <p id="updateText"></p>
+  <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+  <button type="button" id="updateLater" data-t="updateLater"></button>
+</div>
+<main>
+  <section id="start">
+    <h2 data-t="startTitle"></h2>
+    <p data-t="startText"></p>
+  </section>
+  <p id="status" role="status"></p>
+  <section id="work" hidden>
+    <div class="sum">
+      <h2 id="verdict"></h2>
+      <p id="lines"></p>
+      <p id="figures" class="warn" hidden></p>
+    </div>
+    <div class="bar">
+      <div id="show" class="seg" role="group"></div>
+      <div class="row"><button type="button" id="print" data-t="print"></button><button type="button" id="save" class="act" data-t="save"></button></div>
+    </div>
+  </section>
+  <div class="cols" id="slots">
+    <section class="slot old" data-side="old" aria-labelledby="oldTitle">
+      <h3 id="oldTitle" data-t="old"></h3><p class="name" id="oldName"></p>
+      <div class="row"><label class="file"><span id="oldChoose"></span><input type="file" id="files" accept=".docx,.txt,.md" multiple></label><span class="hintdrop" data-t="drop"></span>
+      <button type="button" class="link" id="oldPaste" data-t="paste" aria-expanded="false"></button></div>
+      <div class="paste" id="oldBox" hidden><textarea id="oldText" rows="7"></textarea><button type="button" class="act" id="oldUse" data-t="use"></button></div>
+    </section>
+    <div class="spine mid"><button type="button" id="swap" data-t="swap"></button><button type="button" id="example" data-t="example"></button></div>
+    <section class="slot new" data-side="new" aria-labelledby="newTitle">
+      <h3 id="newTitle" data-t="new"></h3><p class="name" id="newName"></p>
+      <div class="row"><label class="file"><span id="newChoose"></span><input type="file" id="files2" accept=".docx,.txt,.md"></label><span class="hintdrop" data-t="drop"></span>
+      <button type="button" class="link" id="newPaste" data-t="paste" aria-expanded="false"></button></div>
+      <div class="paste" id="newBox" hidden><textarea id="newText" rows="7"></textarea><button type="button" class="act" id="newUse" data-t="use"></button></div>
+    </section>
+  </div>
+  <div id="sheet"></div>
+  <p id="privacy" data-t="privacy"></p>
+</main>
+<div id="hint" hidden data-t="release"></div>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="help"></h2>
+  <h3 data-t="limitsTitle"></h3><ul id="limits"></ul>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="check"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script src="tool.js"></script>
+<script src="kit-text.js"></script>
+<script src="kit.js"></script>
+<script src="docx.js"></script>
+<script src="calc.js"></script>
+<script src="example.js"></script>
+<script src="text.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

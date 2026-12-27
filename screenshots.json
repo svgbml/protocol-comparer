@@ -1,0 +1,8 @@
+{
+  "build": "node build.js",
+  "page": "dist/Protocol-Comparer.html",
+  "dark": true,
+  "shots": [
+    { "name": "overview", "alt": "Twee versies van een verzonnen protocol naast elkaar, met de veranderde hoeveelheden in de middelste kolom", "steps": [{ "click": "#example" }] }
+  ]
+}

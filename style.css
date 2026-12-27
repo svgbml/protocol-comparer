@@ -1,0 +1,126 @@
+/* Two sheets of paper with a dark column between them. The column holds what changed: that is the part to read.
+   Plum = old, green-blue = new; old is also struck through and new underlined, so colour is never the only sign. */
+:root { color-scheme:light dark;
+  --paper:light-dark(#ffffff,#1d2130); --bench:light-dark(#e9ecf4,#12151f); --ink:light-dark(#1b2033,#e8eaf3); --soft:light-dark(#535a72,#a8aec4); --line:light-dark(#d3d8e6,#343a50);
+  --spine:light-dark(#262b4d,#0a0c16); --spine-2:light-dark(#3a4170,#242a44); --spine-ink:#fff; --spine-soft:#b9bfdd;
+  --was:light-dark(#96124f,#ff9cc4); --was-wash:light-dark(#fbe3ee,#4a1c33); --is:light-dark(#00616b,#7fdde0); --is-wash:light-dark(#d8f1f1,#0f4247);
+  --act:light-dark(#262b4d,#7fdde0); --act-2:light-dark(#3a4170,#a8ebed); --act-ink:light-dark(#fff,#10222a);
+  --alert:#ffd166; --alert-ink:light-dark(#7a4a00,#ffd166);
+  --head:Candara,Optima,"Gill Sans Nova","Gill Sans","Noto Sans",sans-serif }
+:root[data-theme=light] { color-scheme:light }
+:root[data-theme=dark] { color-scheme:dark }
+* { box-sizing:border-box }
+body { margin:0; min-height:100dvh; display:flex; flex-direction:column; color:var(--ink); background:var(--bench); font:16px/1.5 "Segoe UI",system-ui,sans-serif }
+[hidden] { display:none !important }
+h1, h2, h3, h4, p { margin:0 }
+h1, h2, h3, h4 { font-family:var(--head); font-variant-numeric:lining-nums; line-height:1.2; overflow-wrap:anywhere }
+h1 { font-size:1.25rem }
+h2 { font-size:1.6rem; text-wrap:balance }
+a { color:var(--is) }
+button, .file, select { font:inherit; min-height:44px; padding:.35rem .9rem; border:1px solid var(--line); border-radius:3px; background:var(--paper); color:var(--ink); cursor:pointer }
+button:hover, .file:hover, select:hover { border-color:var(--ink) }
+button:disabled { color:var(--soft); border-style:dashed; cursor:not-allowed }
+.act { background:var(--act); border-color:var(--act); color:var(--act-ink) }
+.act:hover { background:var(--act-2) }
+:focus-visible, .file:focus-within { outline:3px solid light-dark(#c05a00,#ffd166); outline-offset:2px }
+.row { display:flex; flex-wrap:wrap; gap:.5rem .75rem; align-items:center }
+.unseen { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+.warn { color:var(--alert-ink); font-weight:600 }
+
+#top { display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; align-items:center; justify-content:space-between; padding:.6rem clamp(1rem,3vw,2rem) }
+.tools { display:flex; flex-wrap:wrap; gap:.5rem }
+#update { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.6rem clamp(1rem,3vw,2rem); background:var(--is-wash) }
+#update p { flex:1 1 18rem }
+main { flex:1; display:flex; flex-direction:column; width:100%; max-width:90rem; margin:0 auto; padding:0 clamp(1rem,3vw,2rem) 2rem }
+#start { padding:clamp(1.5rem,6vh,4rem) 0 1.5rem; display:grid; gap:.75rem }
+#start h2 { font-size:clamp(1.9rem,4vw,3rem) }
+#start p { font-size:1.1rem; max-width:60ch }
+#status { min-height:1.5rem; margin-bottom:.5rem; font-weight:600 }
+#privacy { color:var(--soft); margin-top:1rem }
+.sum { display:grid; gap:.25rem; padding:.75rem 0 1rem }
+.bar { display:flex; flex-wrap:wrap; gap:.75rem; justify-content:space-between; padding-bottom:1rem }
+.seg { display:flex; flex-wrap:wrap }
+.seg button { border-radius:0; margin-left:-1px }
+.seg button:first-child { border-radius:3px 0 0 3px; margin-left:0 }
+.seg button:last-child { border-radius:0 3px 3px 0 }
+.seg [aria-pressed=true] { background:var(--act); border-color:var(--act); color:var(--act-ink) }
+
+.cols { display:grid; grid-template-columns:minmax(0,1fr) 16rem minmax(0,1fr) }
+.cols > .old, .cols > .new { background:var(--paper); min-width:0 }
+.spine { background:var(--spine); color:var(--spine-ink) }
+.slot { padding:1.25rem 1.5rem; display:grid; gap:.6rem; align-content:start; min-height:15rem }
+.small .slot { min-height:0; padding-block:.75rem }
+.slot h3 { font-size:1.15rem }
+.slot.old h3 { color:var(--was) }
+.slot.new h3 { color:var(--is) }
+.name { font-weight:600; overflow-wrap:anywhere }
+.name:empty, .small .hintdrop { display:none }
+.hintdrop { color:var(--soft) }
+.file { position:relative; display:inline-flex; align-items:center }
+.file input { position:absolute; opacity:0; width:1px; height:1px }
+.link { border-color:transparent; background:none; text-decoration:underline; text-underline-offset:3px; padding-inline:.4rem }
+.paste { display:grid; gap:.5rem; justify-items:start }
+textarea { width:100%; font:inherit; color:inherit; background:var(--bench); border:1px solid var(--line); border-radius:3px; padding:.6rem; resize:vertical }
+.mid { display:grid; place-content:center; gap:.5rem; padding:1rem }
+.mid button, .fold button { background:var(--spine-2); border-color:var(--spine-soft); color:var(--spine-ink) }
+.mid button:hover, .fold button:hover { border-color:#fff }
+
+.line > .old, .line > .new { padding:.7rem 1.5rem; border-top:1px solid var(--line) }
+.line > .spine { padding:.7rem 1rem; border-top:1px solid var(--spine-2); display:grid; gap:.6rem; align-content:start }
+.line.same .text { color:var(--soft) }
+.line.same h4.text { color:var(--ink) }
+.text { max-width:68ch; overflow-wrap:anywhere }
+h4.text { font-size:1.15rem }
+.step { font-weight:600; font-variant-numeric:tabular-nums; margin-right:.15rem }
+.cell { display:inline-block; min-width:28%; padding-right:1rem; vertical-align:top }
+del { color:var(--was); background:var(--was-wash); text-decoration-thickness:1px }
+ins { color:var(--is); background:var(--is-wash); text-decoration-thickness:1px; text-underline-offset:3px }
+del, ins { padding:0 .15em; border-radius:2px }
+del.amount, ins.amount { font-weight:700 }
+.line.removed > .old { background:var(--was-wash) }
+.line.added > .new { background:var(--is-wash) }
+.amt { display:grid; grid-template-columns:1fr auto; column-gap:.5rem; align-items:baseline }
+.amt .dim, .eff { color:var(--spine-soft); font-size:.875rem }
+.amt > .eff { grid-row:1; grid-column:2; color:#fff }
+.val { grid-column:1 / -1; font-family:var(--head); font-variant-numeric:lining-nums; font-size:1.2rem; line-height:1.3; overflow-wrap:anywhere }
+.was { color:#ffb3d1 }
+.is { color:#9cebeb; font-weight:700 }
+.amt .alert { grid-column:1 / -1 }
+.alert { color:var(--alert); font-size:.9375rem; line-height:1.35 }
+.tag { font-family:var(--head); font-size:1.1rem; font-weight:700 }
+.tag span { font-size:.9375rem; font-weight:400; color:var(--spine-soft) }
+.quiet { color:var(--spine-soft); font-size:.9375rem; line-height:1.35 }
+.fold > * { border-top:1px solid var(--line) }
+.fold > .old, .fold > .new { background:repeating-linear-gradient(180deg,var(--paper) 0 3px,var(--bench) 3px 6px) }
+.fold > .spine { border-color:var(--spine-2); padding:.4rem }
+.fold button { width:100%; border-color:transparent; background:none; font-size:.9375rem; text-decoration:underline; text-underline-offset:3px }
+.empty { background:var(--paper); padding:1.5rem }
+
+#hint { position:fixed; inset:0; z-index:2; display:grid; place-items:center; background:rgba(38,43,77,.9); color:#fff; font:700 2rem var(--head); pointer-events:none }
+dialog { border:0; border-radius:4px; padding:1.5rem; max-width:min(44rem,92vw); color:var(--ink); background:var(--paper) }
+dialog::backdrop { background:rgba(10,12,22,.7) }
+dialog h3 { font-size:1.15rem; margin:1rem 0 .3rem }
+dialog ul { margin:0; padding-left:1.2rem }
+dialog form { margin-top:1rem }
+.check { display:flex; gap:.5rem; align-items:center; min-height:44px; cursor:pointer }
+.check input { width:1.2rem; height:1.2rem }
+
+@media (max-width:800px) {
+  .cols { grid-template-columns:minmax(0,1fr) }
+  .slot { min-height:0; padding:1rem }
+  .line { margin-top:.75rem }
+  .line > .old, .line > .new { padding:.6rem 1rem; border:0 }
+  .line > div:empty { display:none }
+  .line.same > .old { display:none }
+  .fold > .old, .fold > .new { display:none }
+  .fold { margin-top:.75rem }
+}
+@media print {
+  :root { color-scheme:light !important }
+  .tools, #update, .bar, #status, .slot .row, .paste, .mid button { display:none !important }
+  body { background:#fff; font-size:10.5pt }
+  main { max-width:none; padding:0 }
+  .cols { grid-template-columns:1fr 12rem 1fr }
+  .line { break-inside:avoid }
+  * { print-color-adjust:exact; -webkit-print-color-adjust:exact }
+}

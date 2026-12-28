@@ -3,6 +3,23 @@
   "page": "dist/Protocol-Comparer.html",
   "dark": true,
   "shots": [
-    { "name": "overview", "alt": "Twee versies van een verzonnen protocol naast elkaar, met de veranderde hoeveelheden in de middelste kolom", "steps": [{ "click": "#example" }] }
+    {
+      "name": "overview",
+      "alt": "Twee versies van een verzonnen protocol naast elkaar, met de veranderde hoeveelheden in de middelste kolom",
+      "steps": [
+        {
+          "click": "#example"
+        }
+      ]
+    },
+    {
+      "name": "versions",
+      "alt": "Drie versies van een verzonnen protocol, met per stap hoe de hoeveelheden zijn verlopen",
+      "steps": [
+        {
+          "click": "#example3"
+        }
+      ]
+    }
   ]
 }

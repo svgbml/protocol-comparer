@@ -71,6 +71,39 @@ test('another substance with the same amount asks for attention', () => {
   assert.equal(compare('Naam\tVolume (µl)\nTris\t5', 'Naam\tVolume (µl)\nHEPES\t5').check, 1);
 });
 
+const history = (...texts) => Calc.history(texts.map(Calc.fromText));
+const tracks = (s) => s.tracks.map((x) => x.map((k) => k?.text ?? null));
+
+test('three versions: every amount is followed through all of them', () => {
+  for (const lang of ['nl', 'en']) {
+    const e = Example[lang], h = history(e.old.text, e.new.text, e.third.text), at = (label) => h.find((s) => s.lines[2]?.label === label);
+    assert.deepEqual(tracks(at('2.')), [['20 µl', '25 µl', '30 µl']]); // 400 µl and 0.4 ml are equal, so no row
+    assert.deepEqual(tracks(at('11.'))[0], ['50 µl', '5 µl', '50 µl']);
+    assert.deepEqual(at('5.').lines.map(Boolean), [false, true, true]);
+    assert.equal(at('10.').events[1].stale.length, 1);
+    assert.equal(at('10.').events[2].stale.length, 0);
+    assert.equal(h.filter((s) => s.different).length, 10);
+  }
+});
+
+test('versions: a step or amount that comes back continues its own row', () => {
+  const h = history('Mix the tube well.\nAdd 5 µl enzyme to the tube.\nSpin 10 s.', 'Mix the tube well.\nSpin 10 s.', 'Mix the tube well.\nAdd 6 µl enzyme to the tube.\nSpin 10 s.');
+  assert.deepEqual(h.map((s) => s.events.map((e) => e?.type ?? null)), [[null, 'same', 'same'], [null, 'removed', 'returned'], [null, 'same', 'same']]);
+  assert.deepEqual(tracks(h[1]), [['5 µl', null, '6 µl']]);
+  const a = history('Shake the closed tube for 10 s by hand.', 'Shake the closed tube by hand.', 'Shake the closed tube for 10 s by hand.');
+  assert.deepEqual(tracks(a[0]), [['10 s', null, '10 s']]);
+  assert.equal(history('Mix 5 s.', 'Mix 5 s.', 'Mix 5 s.').some((s) => s.different), false);
+});
+
+test('versions: no line is lost, and neighbours agree with the comparison of two', () => {
+  const texts = ['old', 'new', 'third', 'old', 'third'].map((k) => Example.en[k].text), h = history(...texts);
+  texts.forEach((x, j) => {
+    const seen = h.map((s) => s.lines[j]?.index).filter((i) => i !== undefined);
+    assert.deepEqual(seen.sort((a, b) => a - b), Calc.fromText(x).map((_, i) => i));
+    if (j) assert.equal(h.reduce((n, s) => n + (s.events[j]?.amounts.length || 0), 0), compare(texts[j - 1], x).amounts);
+  });
+});
+
 test('every changed amount is found, wherever it is', () => {
   let seed = 7;
   const pick = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };

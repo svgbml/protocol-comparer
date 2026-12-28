@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://raw.githubusercontent.com/svgbml/protocol-comparer/program/; form-action 'none'; base-uri 'none'">
+<title>Protocolvergelijker</title>
+<link rel="icon" href="data:,">
+<style>
+/* Two sheets of paper with a dark column between them. The column holds what changed: that is the part to read.
+   Plum = old, green-blue = new; old is also struck through and new underlined, so colour is never the only sign. */
+:root { color-scheme:light dark;
+  --paper:light-dark(#ffffff,#1d2130); --bench:light-dark(#e9ecf4,#12151f); --ink:light-dark(#1b2033,#e8eaf3); --soft:light-dark(#535a72,#a8aec4); --line:light-dark(#d3d8e6,#343a50);
+  --spine:light-dark(#262b4d,#0a0c16); --spine-2:light-dark(#3a4170,#242a44); --spine-ink:#fff; --spine-soft:#b9bfdd;
+  --was:light-dark(#96124f,#ff9cc4); --was-wash:light-dark(#fbe3ee,#4a1c33); --is:light-dark(#00616b,#7fdde0); --is-wash:light-dark(#d8f1f1,#0f4247);
+  --act:light-dark(#262b4d,#7fdde0); --act-2:light-dark(#3a4170,#a8ebed); --act-ink:light-dark(#fff,#10222a);
+  --alert:#ffd166; --alert-ink:light-dark(#7a4a00,#ffd166);
+  --head:Candara,Optima,"Gill Sans Nova","Gill Sans","Noto Sans",sans-serif }
+:root[data-theme=light] { color-scheme:light }
+:root[data-theme=dark] { color-scheme:dark }
+* { box-sizing:border-box }
+body { margin:0; min-height:100dvh; display:flex; flex-direction:column; color:var(--ink); background:var(--bench); font:16px/1.5 "Segoe UI",system-ui,sans-serif }
+[hidden] { display:none !important }
+h1, h2, h3, h4, p { margin:0 }
+h1, h2, h3, h4 { font-family:var(--head); font-variant-numeric:lining-nums; line-height:1.2; overflow-wrap:anywhere }
+h1 { font-size:1.25rem }
+h2 { font-size:1.6rem; text-wrap:balance }
+a { color:var(--is) }
+button, .file, select { font:inherit; min-height:44px; padding:.35rem .9rem; border:1px solid var(--line); border-radius:3px; background:var(--paper); color:var(--ink); cursor:pointer }
+button:hover, .file:hover, select:hover { border-color:var(--ink) }
+button:disabled { color:var(--soft); border-style:dashed; cursor:not-allowed }
+.act { background:var(--act); border-color:var(--act); color:var(--act-ink) }
+.act:hover { background:var(--act-2) }
+:focus-visible, .file:focus-within { outline:3px solid light-dark(#c05a00,#ffd166); outline-offset:2px }
+.row { display:flex; flex-wrap:wrap; gap:.5rem .75rem; align-items:center }
+.unseen { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+.warn { color:var(--alert-ink); font-weight:600 }
+
+#top { display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; align-items:center; justify-content:space-between; padding:.6rem clamp(1rem,3vw,2rem) }
+.tools { display:flex; flex-wrap:wrap; gap:.5rem }
+#update { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; padding:.6rem clamp(1rem,3vw,2rem); background:var(--is-wash) }
+#update p { flex:1 1 18rem }
+main { flex:1; display:flex; flex-direction:column; width:100%; max-width:90rem; margin:0 auto; padding:0 clamp(1rem,3vw,2rem) 2rem }
+#start { padding:clamp(1.5rem,6vh,4rem) 0 1.5rem; display:grid; gap:.75rem }
+#start h2 { font-size:clamp(1.9rem,4vw,3rem) }
+#start p { font-size:1.1rem; max-width:60ch }
+#status { min-height:1.5rem; margin-bottom:.5rem; font-weight:600 }
+#privacy { color:var(--soft); margin-top:1rem }
+.sum { display:grid; gap:.25rem; padding:.75rem 0 1rem }
+.bar { display:flex; flex-wrap:wrap; gap:.75rem; justify-content:space-between; padding-bottom:1rem }
+.seg { display:flex; flex-wrap:wrap }
+.seg button { border-radius:0; margin-left:-1px }
+.seg button:first-child { border-radius:3px 0 0 3px; margin-left:0 }
+.seg button:last-child { border-radius:0 3px 3px 0 }
+.seg [aria-pressed=true] { background:var(--act); border-color:var(--act); color:var(--act-ink) }
+
+.cols { display:grid; grid-template-columns:minmax(0,1fr) 16rem minmax(0,1fr) }
+.cols > .old, .cols > .new { background:var(--paper); min-width:0 }
+.spine { background:var(--spine); color:var(--spine-ink) }
+.slot { padding:1.25rem 1.5rem; display:grid; gap:.6rem; align-content:start; min-height:15rem }
+.small .slot { min-height:0; padding-block:.75rem }
+.slot h3 { font-size:1.15rem }
+.slot.old h3 { color:var(--was) }
+.slot.new h3 { color:var(--is) }
+.name { font-weight:600; overflow-wrap:anywhere }
+.name:empty, .small .hintdrop { display:none }
+.hintdrop { color:var(--soft) }
+.file { position:relative; display:inline-flex; align-items:center }
+.file input { position:absolute; opacity:0; width:1px; height:1px }
+.link { border-color:transparent; background:none; text-decoration:underline; text-underline-offset:3px; padding-inline:.4rem }
+.paste { display:grid; gap:.5rem; justify-items:start }
+textarea { width:100%; font:inherit; color:inherit; background:var(--bench); border:1px solid var(--line); border-radius:3px; padding:.6rem; resize:vertical }
+.mid { display:grid; place-content:center; gap:.5rem; padding:1rem }
+.mid button, .fold button { background:var(--spine-2); border-color:var(--spine-soft); color:var(--spine-ink) }
+.mid button:hover, .fold button:hover { border-color:#fff }
+
+.line > .old, .line > .new { padding:.7rem 1.5rem; border-top:1px solid var(--line) }
+.line > .spine { padding:.7rem 1rem; border-top:1px solid var(--spine-2); display:grid; gap:.6rem; align-content:start }
+.line.same .text { color:var(--soft) }
+.line.same h4.text { color:var(--ink) }
+.text { max-width:68ch; overflow-wrap:anywhere }
+h4.text { font-size:1.15rem }
+.step { font-weight:600; font-variant-numeric:tabular-nums; margin-right:.15rem }
+.cell { display:inline-block; min-width:28%; padding-right:1rem; vertical-align:top }
+del { color:var(--was); background:var(--was-wash); text-decoration-thickness:1px }
+ins { color:var(--is); background:var(--is-wash); text-decoration-thickness:1px; text-underline-offset:3px }
+del, ins { padding:0 .15em; border-radius:2px }
+del.amount, ins.amount { font-weight:700 }
+.line.removed > .old { background:var(--was-wash) }
+.line.added > .new { background:var(--is-wash) }
+.amt { display:grid; grid-template-columns:1fr auto; column-gap:.5rem; align-items:baseline }
+.amt .dim, .eff { color:var(--spine-soft); font-size:.875rem }
+.amt > .eff { grid-row:1; grid-column:2; color:#fff }
+.val { grid-column:1 / -1; font-family:var(--head); font-variant-numeric:lining-nums; font-size:1.2rem; line-height:1.3; overflow-wrap:anywhere }
+.was { color:#ffb3d1 }
+.is { color:#9cebeb; font-weight:700 }
+.amt .alert { grid-column:1 / -1 }
+.alert { color:var(--alert); font-size:.9375rem; line-height:1.35 }
+.tag { font-family:var(--head); font-size:1.1rem; font-weight:700 }
+.tag span { font-size:.9375rem; font-weight:400; color:var(--spine-soft) }
+.quiet { color:var(--spine-soft); font-size:.9375rem; line-height:1.35 }
+.fold > * { border-top:1px solid var(--line) }
+.fold > .old, .fold > .new { background:repeating-linear-gradient(180deg,var(--paper) 0 3px,var(--bench) 3px 6px) }
+.fold > .spine { border-color:var(--spine-2); padding:.4rem }
+.fold button { width:100%; border-color:transparent; background:none; font-size:.9375rem; text-decoration:underline; text-underline-offset:3px }
+.empty { background:var(--paper); padding:1.5rem }
+
+#add { display:grid; gap:.5rem; padding-bottom:1rem }
+.slot select { width:100%; min-width:0 }
+/* All versions: the versions run from left to right, a changed value lights up. */
+.course { overflow-x:auto; background:var(--paper) }
+.course table { border-collapse:collapse; table-layout:fixed; width:max(100%, 9rem + var(--n) * 11.5rem) }
+.course th, .course td { text-align:left; vertical-align:top; padding:.5rem 1rem; overflow-wrap:anywhere }
+.course thead th { background:var(--spine); color:var(--spine-ink); font-weight:400; padding-block:.9rem }
+.course .what { position:sticky; left:0; z-index:1; width:9rem; background:var(--paper); color:var(--soft); font-weight:400 }
+.course thead .what { background:var(--spine); color:var(--spine-ink) }
+.vnum { display:block; font-family:var(--head); font-variant-numeric:lining-nums; font-size:1.15rem; font-weight:700 }
+.vname { display:block; color:var(--spine-soft); margin-bottom:.5rem }
+.course thead button { background:var(--spine-2); border-color:var(--spine-soft); color:var(--spine-ink) }
+.course thead button:disabled { opacity:.45 }
+.course thead .link { background:none; border-color:transparent; padding-inline:0; text-align:left }
+.course .mini { min-width:44px; padding:0 }
+.course .row { gap:.35rem }
+.course tbody { border-top:1px solid var(--line) }
+.course .name th { font-weight:600; padding-top:.8rem }
+.course .name span { position:sticky; left:1rem; display:inline-block; max-width:min(70ch, 80vw) }
+.course tbody tr:last-child > * { padding-bottom:.9rem }
+.course td { color:var(--soft) }
+.course .turn { background:var(--is-wash); color:var(--is) }
+.num { font-family:var(--head); font-variant-numeric:lining-nums; font-size:1.15rem }
+.turn .num { font-weight:700 }
+.note { display:block; font-size:.9375rem; line-height:1.35 }
+.turn .note { color:var(--ink) }
+.turn .note.warn { color:var(--alert-ink) }
+
+#hint { position:fixed; inset:0; z-index:2; display:grid; place-items:center; background:rgba(38,43,77,.9); color:#fff; font:700 2rem var(--head); pointer-events:none }
+dialog { border:0; border-radius:4px; padding:1.5rem; max-width:min(44rem,92vw); color:var(--ink); background:var(--paper) }
+dialog::backdrop { background:rgba(10,12,22,.7) }
+dialog h3 { font-size:1.15rem; margin:1rem 0 .3rem }
+dialog ul { margin:0; padding-left:1.2rem }
+dialog form { margin-top:1rem }
+.check { display:flex; gap:.5rem; align-items:center; min-height:44px; cursor:pointer }
+.check input { width:1.2rem; height:1.2rem }
+
+@media (max-width:800px) {
+  .course .what { width:7rem; padding-inline:.6rem }
+  .cols { grid-template-columns:minmax(0,1fr) }
+  .slot { min-height:0; padding:1rem }
+  .line { margin-top:.75rem }
+  .line > .old, .line > .new { padding:.6rem 1rem; border:0 }
+  .line > div:empty { display:none }
+  .line.same > .old { display:none }
+  .fold > .old, .fold > .new { display:none }
+  .fold { margin-top:.75rem }
+}
+@media print {
+  :root { color-scheme:light !important }
+  .tools, #update, .bar, #add, .course thead button, #status, .slot .row, .paste, .mid button { display:none !important }
+  body { background:#fff; font-size:10.5pt }
+  main { max-width:none; padding:0 }
+  .cols { grid-template-columns:1fr 12rem 1fr }
+  .line { break-inside:avoid }
+  * { print-color-adjust:exact; -webkit-print-color-adjust:exact }
+}
+</style>
+</head>
+<body>
+<header id="top">
+  <h1 data-t="app"></h1>
+  <div class="tools">
+    <label class="pick"><span class="unseen" data-t="theme"></span><select id="theme"></select></label>
+    <button type="button" id="lang"></button>
+    <button type="button" id="help" data-t="help"></button>
+    <button type="button" id="clear" data-t="clear"></button>
+  </div>
+</header>
+<div id="update" role="status" hidden>
+  <p id="updateText"></p>
+  <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+  <button type="button" id="updateLater" data-t="updateLater"></button>
+</div>
+<main>
+  <section id="start">
+    <h2 data-t="startTitle"></h2>
+    <p data-t="startText"></p>
+  </section>
+  <p id="status" role="status"></p>
+  <section id="work" hidden>
+    <div class="sum">
+      <h2 id="verdict"></h2>
+      <p id="lines"></p>
+      <p id="figures" class="warn" hidden></p>
+    </div>
+    <div class="bar">
+      <div id="show" class="seg" role="group"></div>
+      <div class="row"><button type="button" id="print" data-t="print"></button><button type="button" id="save" class="act" data-t="save"></button></div>
+    </div>
+    <div id="add">
+      <div class="row"><label class="file"><span data-t="addFile"></span><input type="file" id="files3" accept=".docx,.txt,.md" multiple></label><button type="button" class="link" id="addPaste" data-t="addPaste" aria-expanded="false"></button></div>
+      <div class="paste" id="addBox" hidden><textarea id="addText" rows="7"></textarea><button type="button" class="act" id="addUse" data-t="use"></button></div>
+    </div>
+  </section>
+  <div class="cols" id="slots">
+    <section class="slot old" data-side="old" aria-labelledby="oldTitle">
+      <h3 id="oldTitle" data-t="old"></h3><p class="name" id="oldName"></p><select id="oldPick" aria-labelledby="oldTitle" hidden></select>
+      <div class="row"><label class="file"><span id="oldChoose"></span><input type="file" id="files" accept=".docx,.txt,.md" multiple></label><span class="hintdrop" data-t="drop"></span>
+      <button type="button" class="link" id="oldPaste" data-t="paste" aria-expanded="false"></button></div>
+      <div class="paste" id="oldBox" hidden><textarea id="oldText" rows="7"></textarea><button type="button" class="act" id="oldUse" data-t="use"></button></div>
+    </section>
+    <div class="spine mid"><button type="button" id="swap" data-t="swap"></button><button type="button" id="example" data-t="example"></button><button type="button" id="example3" data-t="example3"></button></div>
+    <section class="slot new" data-side="new" aria-labelledby="newTitle">
+      <h3 id="newTitle" data-t="new"></h3><p class="name" id="newName"></p><select id="newPick" aria-labelledby="newTitle" hidden></select>
+      <div class="row"><label class="file"><span id="newChoose"></span><input type="file" id="files2" accept=".docx,.txt,.md" multiple></label><span class="hintdrop" data-t="drop"></span>
+      <button type="button" class="link" id="newPaste" data-t="paste" aria-expanded="false"></button></div>
+      <div class="paste" id="newBox" hidden><textarea id="newText" rows="7"></textarea><button type="button" class="act" id="newUse" data-t="use"></button></div>
+    </section>
+  </div>
+  <div id="sheet"></div>
+  <p id="privacy" data-t="privacy"></p>
+</main>
+<div id="hint" hidden data-t="release"></div>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="help"></h2>
+  <h3 data-t="limitsTitle"></h3><ul id="limits"></ul>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="check"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script>
+'use strict';
+// Everything that differs per tool and is needed in more than one place.
+const TOOL = {
+  id: 'protocol-comparer',          // name of the repository; also the prefix for everything stored in the browser
+  version: '1.2.0',      // the release gets the same number, with a v in front
+  file: 'Protocol-Comparer.html',      // the finished program in dist/
+  connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
+};
+if (typeof module !== 'undefined') module.exports = TOOL;
+</script>
+<script>
+'use strict';
+// Texts of the shared parts. The texts of the tool itself are in text.js; a text there with the same name wins.
+globalThis.KIT_TEXT = {
+  nl: {
+    other: 'English', help: 'Uitleg', close: 'Sluiten', clear: 'Leegmaken', release: 'Laat los om te openen', limitsTitle: 'Waar je op moet letten',
+    theme: 'Weergave', theme_system: 'Zoals het apparaat', theme_light: 'Licht', theme_dark: 'Donker',
+    networkTitle: 'Internet', networkSealed: 'Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert de browser elke verbinding, tot je op Leegmaken klikt.',
+    networkOther: 'Het programma haalt gegevens op bij: {hosts}.', networkUpdates: 'Het gedownloade programma kijkt hoogstens één keer per dag bij GitHub of er een nieuwe versie is.', versionNow: 'Dit is versie {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Feedback geven op GitHub', feedbackText: 'Opent een bericht op GitHub met alleen de naam en versie van dit programma, je browser en de taal al ingevuld. Je leest het na en verstuurt het zelf. Daarvoor heb je een GitHub-account nodig, en iedereen kan het bericht lezen.',
+    feedbackWhat: '**Wat gaat er mis, of wat mis je?**', feedbackBefore: '**Wat deed je vlak daarvoor?**', feedbackPublic: '_Iedereen kan dit lezen. Zet er geen zaakgegevens, namen of eigen bestanden in._',
+    feedbackLang: 'Nederlands', feedbackFile: 'geopend als bestand', feedbackWeb: 'geopend op een website',
+    progressOpen: 'Naar mijn voortgang', progressText: 'zet deze totalen op één pagina met die van de andere oefentools. Ze blijven in je browser.',
+    updateNew: 'Versie {v} staat klaar; je gebruikt {now}. Klik op Bijwerken en kies dit programmabestand om het te vervangen.',
+    updateInstall: 'Bijwerken', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Zoek nu', updateAuto: 'Elke dag automatisch naar updates zoeken', updatePage: 'Alle versies op GitHub',
+    updateBusy: 'Bezig met zoeken.', updateNone: 'Je hebt de nieuwste versie.', updateFail: 'Zoeken lukte niet. Controleer je internetverbinding of probeer het later opnieuw.',
+    updateSealed: 'Er is een bestand open, dus internet is geblokkeerd. Klik eerst op Leegmaken.',
+    updateSaved: 'Versie {v} staat bij je downloads. Open dat bestand; het oude kun je weggooien.', updateWriteFail: 'Vervangen lukte niet. Download versie {v} via Uitleg, Alle versies op GitHub.',
+    updateDone: 'Bijgewerkt naar versie {v}.', updateElsewhere: 'Versie {v} is opgeslagen, maar dit is nog het oude bestand. Open het nieuwe.',
+  },
+  en: {
+    other: 'Nederlands', help: 'Help', close: 'Close', clear: 'Clear', release: 'Release to open', limitsTitle: 'Keep in mind',
+    theme: 'Appearance', theme_system: 'Same as device', theme_light: 'Light', theme_dark: 'Dark',
+    networkTitle: 'Internet', networkSealed: 'Your files stay on your own computer. As soon as you open a file, the browser blocks every connection, until you click Clear.',
+    networkOther: 'The program gets data from: {hosts}.', networkUpdates: 'The downloaded program asks GitHub at most once a day whether there is a new version.', versionNow: 'This is version {v}.',
+    feedbackTitle: 'Feedback', feedbackOpen: 'Give feedback on GitHub', feedbackText: 'Opens a message on GitHub with only the name and version of this program, your browser and the language filled in. You read it and send it yourself. You need a GitHub account for that, and everyone can read the message.',
+    feedbackWhat: '**What goes wrong, or what is missing?**', feedbackBefore: '**What did you do just before that?**', feedbackPublic: '_Everyone can read this. Do not include case data, names or your own files._',
+    feedbackLang: 'English', feedbackFile: 'opened as a file', feedbackWeb: 'opened on a website',
+    progressOpen: 'To my progress', progressText: 'puts these totals on one page with those of the other practice tools. They stay in your browser.',
+    updateNew: 'Version {v} is ready; you are using {now}. Click Update and choose this program file to replace it.',
+    updateInstall: 'Update', updateLater: 'Later', updateTitle: 'Updates', updateCheck: 'Check now', updateAuto: 'Check for updates automatically every day', updatePage: 'All versions on GitHub',
+    updateBusy: 'Checking.', updateNone: 'You have the latest version.', updateFail: 'Checking failed. Check your internet connection or try again later.',
+    updateSealed: 'A file is open, so internet is blocked. Click Clear first.',
+    updateSaved: 'Version {v} is in your downloads. Open that file; you can delete the old one.', updateWriteFail: 'Replacing failed. Download version {v} through Help, All versions on GitHub.',
+    updateDone: 'Updated to version {v}.', updateElsewhere: 'Version {v} is saved, but this is still the old file. Open the new one.',
+  },
+};
+</script>
+<script>
+'use strict';
+// Shared by all tools made from the starter kit: files, tables, language, theme, storage and updates.
+// Keep changes for one tool in app.js, so that this file stays the same everywhere.
+
+// ---------- without a screen (also used by test.js) ----------
+const Kit = {
+  // Reads comma, semicolon or tab separated text, with quotes, into rows of cells.
+  parseCsv(text) {
+    text = text.replace(/^\uFEFF/, '');
+    const first = text.split(/\r?\n/, 1)[0].replace(/"[^"]*"/g, '');
+    const sep = [';', '\t', ','].map((s) => [first.split(s).length, s]).sort((a, b) => b[0] - a[0])[0][1];
+    const rows = [];
+    let row = [], cell = '', quoted = false;
+    const endRow = () => { row.push(cell); if (row.length > 1 || row[0].trim()) rows.push(row); row = []; cell = ''; };
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c !== '"') cell += c;
+        else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false;
+      } else if (c === '"' && cell === '') quoted = true;
+      else if (c === sep) { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; endRow(); }
+      else cell += c;
+    }
+    if (cell || row.length) endRow();
+    return rows;
+  },
+  // Dutch Excel expects a semicolon and a decimal comma. Text that Excel would run as a formula gets an apostrophe.
+  toCsv(rows, lang) {
+    const nl = lang === 'nl', sep = nl ? ';' : ',';
+    const cell = (v) => {
+      if (typeof v === 'number') return nl ? String(v).replace('.', ',') : String(v);
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s) && Kit.number(s) === null) s = `'${s}`;
+      return /[";,\t\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+    };
+    return '\uFEFF' + rows.map((r) => r.map(cell).join(sep)).join('\r\n') + '\r\n';
+  },
+  // '1.234,5', '1,234.5', '12,4' and '1e-3' become numbers; anything else becomes null.
+  // One separator is read as the decimal sign, so '1.234' is 1.234.
+  number(s) {
+    s = String(s).trim().replace(/[\s\u00a0\u202f]/g, '');
+    if (/^[+-]?\d{1,3}(\.\d{3})+,\d+$/.test(s) || /^[+-]?\d{1,3}(\.\d{3}){2,}$/.test(s)) s = s.replaceAll('.', '').replace(',', '.');
+    else if (/^[+-]?\d{1,3}(,\d{3})+\.\d+$/.test(s) || /^[+-]?\d{1,3}(,\d{3}){2,}$/.test(s)) s = s.replaceAll(',', '');
+    else s = s.replace(',', '.');
+    return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s) ? Number(s) : null;
+  },
+  isNewer(a, b) { // is version a newer than version b?
+    const [x, y] = [a, b].map((v) => v.split('.').map(Number));
+    const i = x.findIndex((n, k) => n !== y[k]);
+    return i >= 0 && x[i] > y[i];
+  },
+};
+globalThis.Kit = Kit;
+
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+  // ---------- storage ----------
+  // All tools on svgbml.github.io share one storage, so every key starts with the name of the tool.
+  const recall = (key, fallback = null) => { try { return JSON.parse(localStorage.getItem(`${TOOL.id}:${key}`)) ?? fallback; } catch { return fallback; } };
+  const remember = (key, value) => { try { localStorage.setItem(`${TOOL.id}:${key}`, JSON.stringify(value)); return true; } catch { return false; } };
+
+  // ---------- language and theme ----------
+  let lang = recall('lang') || (navigator.language.startsWith('nl') ? 'nl' : 'en');
+  const all = (key) => TEXT[lang][key] ?? KIT_TEXT[lang][key];
+  const t = (key, vars = {}) => all(key).replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+  const num = (n, digits = 2) => (n === null ? '' : n.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-GB', { maximumFractionDigits: digits }));
+  const themes = ['system', 'light', 'dark'];
+  let theme = recall('theme', 'system');
+  function setTheme() {
+    if (theme === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme;
+    $('theme').value = theme;
+  }
+  function renderText() {
+    document.documentElement.lang = lang;
+    document.title = t('app');
+    document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
+    $('lang').textContent = t('other');
+    $('lang').lang = lang === 'nl' ? 'en' : 'nl';
+    $('limits').replaceChildren(...all('limits').map((x) => el('li', {}, x)));
+    $('network').textContent = [TOOL.connect.length ? t('networkOther', { hosts: TOOL.connect.map((u) => new URL(u).host).join(', ') }) : t('networkSealed'), t('networkUpdates'), t('versionNow', { v: TOOL.version })].join(' ');
+    $('theme').replaceChildren(...themes.map((x) => el('option', { value: x }, t('theme_' + x))));
+    setTheme();
+    renderFeedback();
+    renderUpdate();
+    render(); // in app.js
+  }
+
+  // ---------- files ----------
+  function download(name, content, type = 'text/csv') {
+    const a = el('a', { href: URL.createObjectURL(new Blob([content], { type })), download: name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  // UTF-8, or the older Windows encoding that Excel and many instruments still write.
+  async function readText(file) {
+    const bytes = await file.arrayBuffer();
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return new TextDecoder('windows-1252').decode(bytes); }
+  }
+  // Calls open(files) for the file button and for files dropped anywhere in the window.
+  function onFiles(open) {
+    let depth = 0;
+    const hint = (on) => { $('hint').hidden = !on; };
+    const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
+    $('files').onchange = async (e) => { const list = [...e.target.files]; e.target.value = ''; if (list.length) { seal(); await open(list); } };
+    addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; hint(true); });
+    addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; hint(false); } });
+    addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+    addEventListener('drop', async (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; hint(false); const list = [...e.dataTransfer.files]; if (list.length) { seal(); await open(list); } });
+  }
+
+  // ---------- feedback ----------
+  // Fills in a new issue on GitHub. The person sees it there and sends it. Nothing from the person's files, answers or
+  // screen may go in here: only the name and version of the tool, the browser and the language.
+  function browserName(ua = navigator.userAgent) {
+    const [, name, v] = [['Edge', /Edg\w*\/(\d+)/], ['Opera', /OPR\/(\d+)/], ['Firefox', /(?:Firefox|FxiOS)\/(\d+)/], ['Chrome', /(?:Chrome|CriOS)\/(\d+)/], ['Safari', /Version\/(\d+).*Safari/]]
+      .map(([n, re]) => [re.test(ua), n, ua.match(re)?.[1]]).find(([ok]) => ok) ?? [];
+    const on = [['Android', /Android/], ['iPhone/iPad', /iPhone|iPad/], ['Windows', /Windows/], ['macOS', /Macintosh/], ['Linux', /Linux|CrOS/]].find(([, re]) => re.test(ua))?.[0];
+    return [name ? `${name} ${v}` : '?', on].filter(Boolean).join(', ');
+  }
+  function feedbackUrl() {
+    const facts = [`${TOOL.id} ${TOOL.version}`, browserName(), t('feedbackLang'), t(location.protocol === 'file:' ? 'feedbackFile' : 'feedbackWeb')];
+    const body = `${t('feedbackWhat')}\n\n\n\n${t('feedbackBefore')}\n\n\n\n${t('feedbackPublic')}\n\n---\n${facts.join('\n')}\n`;
+    return `https://github.com/svgbml/${TOOL.id}/issues/new?body=${encodeURIComponent(body)}`;
+  }
+  const feedbackBox = el('div', { id: 'feedback' }); // the kit makes this itself, so index.html needs nothing for it
+  function renderFeedback() {
+    feedbackBox.replaceChildren(el('h3', {}, t('feedbackTitle')), el('p', {}, t('feedbackText')),
+      el('p', {}, el('a', { href: feedbackUrl(), target: '_blank', rel: 'noreferrer' }, t('feedbackOpen'))));
+    if (!feedbackBox.isConnected) $('updates').before(feedbackBox);
+  }
+
+  // ---------- progress of practice tools ----------
+  // Puts a link after an element that opens the page with the results of all practice tools.
+  // parts: [[name nl, name en, right, total], ...] in whole numbers, counted since the results were last cleared.
+  // points: the numbers are points instead of questions. Call it each time the results are drawn; without results it hides.
+  // Leave out a total whose parts are in the list too, or answers count twice. The part after # is not sent to a server.
+  const bothNames = (key) => [TEXT.nl[key], TEXT.en[key]];
+  const progressBox = el('p', { id: 'progressLink' });
+  function showProgress(after, parts, points = false) {
+    const p = parts.filter((x) => x[3] > 0);
+    const code = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ v: 1, t: TOOL.id, k: points ? 'p' : 'n', p }))));
+    const href = `https://svgbml.github.io/#voortgang=${code.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+    progressBox.replaceChildren(el('a', { href, target: '_blank', rel: 'noreferrer' }, t('progressOpen')), ` ${t('progressText')}`);
+    progressBox.hidden = !p.length;
+    if (!progressBox.isConnected) after.after(progressBox);
+  }
+
+  // ---------- updates ----------
+  // The release workflow puts the newest program and latest.json on the branch "program".
+  // Only for the downloaded file: a page on the web is always the newest version.
+  const canUpdate = location.protocol === 'file:';
+  const source = `https://raw.githubusercontent.com/svgbml/${TOOL.id}/program/`;
+  const releases = `https://github.com/svgbml/${TOOL.id}/releases/latest`;
+  let updateState = null, newest = null, later = false, sealed = false; // newest: { version, bytes }, downloaded and checked
+  const get = async (name) => {
+    const r = await fetch(source + name, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error(r.status);
+    return r;
+  };
+  function renderUpdate() {
+    const vars = { v: newest?.version, now: TOOL.version };
+    $('update').hidden = !newest || later;
+    $('updateText').textContent = newest ? t(updateState === 'updateSaved' || updateState === 'updateWriteFail' ? updateState : 'updateNew', vars) : '';
+    $('updates').hidden = !canUpdate;
+    $('updateAuto').checked = recall('auto', true);
+    $('updateCheck').disabled = sealed || updateState === 'updateBusy';
+    $('updatePage').href = releases;
+    $('updateState').textContent = sealed && !newest ? t('updateSealed') : updateState ? t(updateState, vars) : '';
+  }
+  async function checkUpdate() {
+    updateState = 'updateBusy';
+    renderUpdate();
+    try {
+      const { version, sha256 } = await (await get('latest.json')).json();
+      if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('version');
+      remember('newest', version);
+      if (Kit.isNewer(version, TOOL.version)) {
+        const bytes = await (await get(`v${version}.html`)).arrayBuffer();
+        const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        if (hash !== sha256) throw new Error('incomplete download');
+        newest = { version, bytes };
+        later = false;
+        updateState = 'updateNew';
+      } else updateState = 'updateNone';
+    } catch { updateState = 'updateFail'; } // offline, no release yet, or an incomplete download
+    remember('checked', Date.now());
+    renderUpdate();
+  }
+  // Chrome and Edge can replace the program itself; other browsers save the new file as a download.
+  async function installUpdate() {
+    const { version, bytes } = newest;
+    if (!globalThis.showSaveFilePicker) {
+      download(TOOL.file, bytes, 'text/html');
+      updateState = 'updateSaved';
+      return renderUpdate();
+    }
+    try {
+      const own = decodeURIComponent(location.pathname.split('/').pop()) || TOOL.file;
+      const handle = await showSaveFilePicker({ id: 'program', startIn: 'downloads', suggestedName: own, types: [{ accept: { 'text/html': ['.html'] } }] });
+      const out = await handle.createWritable();
+      await out.write(bytes);
+      await out.close();
+      remember('installed', version);
+      location.reload(); // the same file, now with the new version in it
+    } catch (e) {
+      if (e.name === 'AbortError') return; // the person closed the window
+      updateState = 'updateWriteFail';
+      renderUpdate();
+    }
+  }
+  // After this the browser refuses every connection until the page is loaded again.
+  // onFiles calls it; call it yourself when private data comes in another way, such as typing or pasting.
+  function seal() {
+    if (sealed || TOOL.connect.length) return;
+    sealed = true;
+    document.head.append(el('meta', { httpEquiv: 'Content-Security-Policy', content: "connect-src 'none'" }));
+    renderUpdate();
+  }
+
+  // ---------- start ----------
+  // app.js calls this once, after it has defined render().
+  function start() {
+    $('lang').onclick = () => { lang = lang === 'nl' ? 'en' : 'nl'; remember('lang', lang); renderText(); };
+    $('theme').onchange = () => { theme = $('theme').value; remember('theme', theme); setTheme(); };
+    $('help').onclick = () => $('about').showModal();
+    $('clear').onclick = () => location.reload(); // empties everything and allows the update check again
+    $('updateCheck').onclick = checkUpdate;
+    $('updateInstall').onclick = installUpdate;
+    $('updateLater').onclick = () => { later = true; renderUpdate(); };
+    $('updateAuto').onchange = () => remember('auto', $('updateAuto').checked);
+    renderText();
+    const installed = recall('installed'); // set just before the restart after an update
+    if (installed) {
+      remember('installed', null);
+      $('status').textContent = installed === TOOL.version ? t('updateDone', { v: installed }) : t('updateElsewhere', { v: installed });
+      if (installed !== TOOL.version) return;
+    }
+    const known = recall('newest') || TOOL.version;
+    if (canUpdate && recall('auto', true) && (Date.now() - recall('checked', 0) > 864e5 || Kit.isNewer(known, TOOL.version))) checkUpdate();
+  }
+  Object.assign(globalThis, { $, el, recall, remember, t, num, download, readText, onFiles, seal, start, showProgress, bothNames });
+  Object.defineProperty(globalThis, 'lang', { get: () => lang });
+}
+</script>
+<script>
+'use strict';
+// Reads a .docx (a zip with XML) into a flat list of paragraphs, with the numbers that Word shows in front of steps.
+// Taken from svgbml/report-checker; the numbering is new here. No dependencies, works in the browser and in Node.
+const Docx = (() => {
+  const fail = (code) => Object.assign(new Error(code), { code });
+
+  function entries(bytes) {
+    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (bytes.length > 8 && v.getUint32(0) === 0xD0CF11E0) throw fail('oldDoc'); // .doc, or a .docx with a password
+    let e = bytes.length - 22;
+    while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw fail('notDocx');
+    const out = new Map();
+    let p = v.getUint32(e + 16, true);
+    for (let n = v.getUint16(e + 10, true); n--;) {
+      if (v.getUint32(p, true) !== 0x02014b50) throw fail('damaged');
+      const nameLen = v.getUint16(p + 28, true), at = v.getUint32(p + 42, true);
+      out.set(new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + nameLen)), { method: v.getUint16(p + 10, true), size: v.getUint32(p + 20, true), at });
+      p += 46 + nameLen + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+    }
+    const read = async (name) => {
+      const f = out.get(name);
+      if (!f) return null;
+      const from = f.at + 30 + v.getUint16(f.at + 26, true) + v.getUint16(f.at + 28, true), raw = bytes.subarray(from, from + f.size);
+      if (!f.method) return raw;
+      if (f.method !== 8) throw fail('damaged');
+      return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    };
+    return { names: [...out.keys()], read, text: async (n) => { const b = await read(n); return b ? new TextDecoder().decode(b) : ''; } };
+  }
+
+  const NAMED = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
+  const unescape = (s) => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, h, d, n) => h ? String.fromCodePoint(parseInt(h, 16)) : d ? String.fromCodePoint(+d) : NAMED[n] ?? all);
+  const attr = (s, name) => { const m = s.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`)); return m ? unescape(m[1] ?? m[2]) : null; };
+
+  // Calls open(name, attributes), close(name) and text(string) in document order.
+  function walk(xml, { open, close, text = () => {} }) {
+    for (const m of xml.matchAll(/<!--[\s\S]*?-->|<[?!][^>]*>|<(\/?)([\w:.-]+)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/?)>|([^<]+)/g)) {
+      if (m[5] !== undefined) text(m[5]);
+      else if (m[2]) { if (!m[1]) open(m[2], m[3]); if (m[1] || m[4]) close(m[2]); }
+    }
+  }
+
+  // Style id -> { kind: 'heading' | 'caption' | 'toc' | 'bibl', level }. Names are English in every Word language; ids are not.
+  function styles(xml) {
+    const all = new Map();
+    let s = null;
+    walk(xml, {
+      open(n, a) {
+        if (n === 'w:style') { s = { id: attr(a, 'w:styleId'), name: '', base: null, level: null }; all.set(attr(a, 'w:styleId'), s); }
+        else if (!s) return;
+        else if (n === 'w:name') s.name = (attr(a, 'w:val') || '').toLowerCase();
+        else if (n === 'w:basedOn') s.base = attr(a, 'w:val');
+        else if (n === 'w:outlineLvl') s.level = +attr(a, 'w:val') + 1;
+        else if (n === 'w:numId') s.num = { ...s.num, id: attr(a, 'w:val'), style: s.id };
+        else if (n === 'w:ilvl') s.num = { ...s.num, lvl: +attr(a, 'w:val') };
+      },
+      close(n) { if (n === 'w:style') s = null; },
+    });
+    const numOf = (id, depth = 0) => { const st = all.get(id); return !st || depth > 10 ? undefined : st.num?.id ? st.num : numOf(st.base, depth + 1); };
+    const kindOf = (id) => { const num = numOf(id); return { ...look(id), ...(num && { num }) }; };
+    const look = (id, depth = 0) => {
+      const st = all.get(id);
+      if (!st || depth > 10) return {};
+      const h = st.name.match(/^heading (\d)/);
+      if (h) return { kind: 'heading', level: +h[1] };
+      if (st.name === 'title') return { kind: 'title' };
+      if (/^caption$/.test(st.name)) return { kind: 'caption' };
+      if (/^(toc|contents|index) ?\d|^table of (figures|authorities)|^toc heading/.test(st.name)) return { kind: 'toc' };
+      if (/^bibliography/.test(st.name)) return { kind: 'bibl' };
+      if (st.level && st.level < 10) return { kind: 'heading', level: st.level };
+      return look(st.base, depth + 1);
+    };
+    return kindOf;
+  }
+
+  // Counts along with Word: call the result for every paragraph in order; it gives '3.', 'b)', '2.1' or '' for a bullet.
+  function numbering(xml) {
+    const abs = new Map(), nums = new Map(), counts = new Map(), started = new Set();
+    let a0 = null, lv = null, nu = null, over = null;
+    walk(xml, {
+      open(n, a) {
+        const val = () => attr(a, 'w:val');
+        if (n === 'w:abstractNum') abs.set(attr(a, 'w:abstractNumId'), a0 = []);
+        else if (n === 'w:num') nums.set(attr(a, 'w:numId'), nu = { abs: null, start: {} });
+        else if (n === 'w:lvlOverride') over = +attr(a, 'w:ilvl');
+        else if (n === 'w:startOverride' && nu) nu.start[over] = +val();
+        else if (n === 'w:abstractNumId' && nu) nu.abs = val();
+        else if (n === 'w:lvl' && a0) a0[+attr(a, 'w:ilvl')] = lv = { start: 1, fmt: 'decimal', text: '' };
+        else if (!lv) return;
+        else if (n === 'w:start') lv.start = +val();
+        else if (n === 'w:numFmt') lv.fmt = val();
+        else if (n === 'w:lvlText') lv.text = val() || '';
+        else if (n === 'w:pStyle') lv.style = val();
+      },
+      close(n) { if (n === 'w:abstractNum') a0 = null; else if (n === 'w:lvl') lv = null; else if (n === 'w:num') nu = null; },
+    });
+    const letters = (n) => String.fromCharCode(97 + (n - 1) % 26).repeat(Math.ceil(n / 26));
+    const roman = (n) => { let s = ''; for (const [v, r] of [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']]) while (n >= v) { s += r; n -= v; } return s; };
+    const show = (n, fmt) => ({ lowerLetter: () => letters(n), upperLetter: () => letters(n).toUpperCase(), lowerRoman: () => roman(n), upperRoman: () => roman(n).toUpperCase(), decimalZero: () => String(n).padStart(2, '0') }[fmt] || (() => String(n)))();
+    return (num) => {
+      const list = nums.get(num?.id), levels = abs.get(list?.abs);
+      if (!levels) return '';
+      const l = num.lvl ?? Math.max(0, levels.findIndex((x) => x && x.style && x.style === num.style)), level = levels[l];
+      if (!level) return '';
+      if (!counts.has(list.abs)) counts.set(list.abs, []);
+      const c = counts.get(list.abs), key = `${num.id}/${l}`;
+      if (l in list.start && !started.has(key)) c[l] = list.start[l]; else c[l] = c[l] === undefined ? level.start : c[l] + 1;
+      started.add(key);
+      c.length = l + 1; // deeper levels start again
+      if (level.fmt === 'bullet' || level.fmt === 'none') return '';
+      return level.text.replace(/%(\d)/g, (_, d) => show(c[d - 1] ?? levels[d - 1]?.start ?? 1, levels[d - 1]?.fmt)).trim();
+    };
+  }
+
+  const SUP = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '-': '⁻', '–': '⁻', '−': '⁻', '+': '⁺' };
+
+  // One XML part into blocks: { text, kind, level, label, images, seq, table, row, cell }
+  function blocks(xml, kindOf, rels, ids, note) {
+    const out = [], paras = [], fields = [], tables = [], skipped = [], sdt = [];
+    let inText = false, inInstr = false, sup = false;
+    const SKIP = new Set(['w:del', 'w:moveFrom', 'mc:Fallback', 'w:rubyPr', 'w:rt']);
+    const cur = () => paras[paras.length - 1];
+    const put = (s) => { const p = cur(); if (p) p.text += s; };
+    const inField = (re) => fields.some((f) => re.test(f.instr));
+    walk(xml, {
+      open(n, a) {
+        if (SKIP.has(n)) skipped.push(n);
+        if (skipped.length) return;
+        const p = cur(), t = tables[tables.length - 1];
+        switch (n) {
+          case 'w:tbl': tables.push({ id: ids.table = (ids.table || 0) + 1, row: -1, cell: -1 }); break;
+          case 'w:tr': if (t) { t.row++; t.cell = -1; } break;
+          case 'w:tc': if (t) t.cell++; break;
+          case 'w:p': paras.push({ text: '', images: [], ...(t && { table: t.id, row: t.row, cell: t.cell }), ...(note && { note }) }); sup = false; break;
+          case 'w:pStyle': if (p) Object.assign(p, kindOf(attr(a, 'w:val'))); break;
+          case 'w:outlineLvl': if (p && !p.kind && +attr(a, 'w:val') < 9) { p.kind = 'heading'; p.level = +attr(a, 'w:val') + 1; } break;
+          case 'w:numId': if (p) p.num = attr(a, 'w:val') === '0' ? undefined : { ...p.num, id: attr(a, 'w:val') }; break;
+          case 'w:ilvl': if (p) p.num = { ...p.num, lvl: +attr(a, 'w:val') }; break;
+          case 'w:r': sup = false; break;
+          case 'w:vertAlign': sup = attr(a, 'w:val') === 'superscript'; break;
+          case 'w:t': inText = true; break;
+          case 'w:instrText': inInstr = true; break;
+          case 'w:tab': if (p && !inPr) put('\t'); break;
+          case 'w:br': case 'w:cr': put('\n'); break;
+          case 'w:noBreakHyphen': put('-'); break;
+          case 'w:sym': { const c = parseInt(attr(a, 'w:char') || '', 16) & 0xff; put({ 0x6d: 'µ', 0xb0: '°', 0xb1: '±', 0xb4: '×' }[c] || '□'); break; } // Symbol font
+          case 'w:fldChar': {
+            const type = attr(a, 'w:fldCharType');
+            if (type === 'begin') fields.push({ instr: '' });
+            else if (type === 'end') { mark(); fields.pop(); } else mark();
+            break;
+          }
+          case 'w:fldSimple': fields.push({ instr: attr(a, 'w:instr') || '' }); mark(); break;
+          case 'w:sdt': sdt.push(''); break;
+          case 'w:docPartGallery': if (sdt.length) sdt[sdt.length - 1] = attr(a, 'w:val') || ''; break;
+          case 'w:tag': if (sdt.length && /MENDELEY_BIBLIOGRAPHY/.test(attr(a, 'w:val') || '')) sdt[sdt.length - 1] = 'Bibliographies'; break;
+          case 'w:bibliography': if (sdt.length) sdt[sdt.length - 1] = 'Bibliographies'; break;
+          case 'a:blip': if (p) p.images.push(rels.get(attr(a, 'r:embed')) || ''); break;
+          case 'v:imagedata': if (p) p.images.push(rels.get(attr(a, 'r:id')) || ''); break;
+          case 'c:chart': case 'dgm:relIds': if (p) p.images.push(''); break;
+        }
+        if (n === 'w:pPr') inPr = true;
+      },
+      close(n) {
+        if (skipped.length) { if (n === skipped[skipped.length - 1]) skipped.pop(); return; }
+        if (n === 'w:t') inText = false;
+        else if (n === 'w:instrText') inInstr = false;
+        else if (n === 'w:pPr') inPr = false;
+        else if (n === 'w:fldSimple') fields.pop();
+        else if (n === 'w:sdt') sdt.pop();
+        else if (n === 'w:tbl') tables.pop();
+        else if (n === 'w:p') {
+          const p = paras.pop();
+          if (!p) return;
+          if (p.toc || inField(/^\s*TOC\b/) || sdt.includes('Table of Contents')) p.kind = 'toc';
+          else if (p.bibl || inField(/BIBLIOGRAPHY|ZOTERO_BIBL|EN\.REFLIST/) || sdt.includes('Bibliographies') && p.kind !== 'heading') p.kind = 'bibl';
+          delete p.toc; delete p.bibl;
+          out.push(p);
+        }
+      },
+      text(s) {
+        if (skipped.length) return;
+        if (inInstr && fields.length) fields[fields.length - 1].instr += unescape(s);
+        else if (inText) { s = unescape(s); put(sup ? s.replace(/[\d+\-–−]/g, (c) => SUP[c]) : s); }
+      },
+    });
+    function mark() { // remember on the paragraph what kind of field it holds
+      const p = cur(), i = fields[fields.length - 1]?.instr || '';
+      if (!p) return;
+      if (/^\s*SEQ\b/.test(i)) p.seq = true;
+      if (/^\s*TOC\b/.test(i)) p.toc = true;
+      if (/BIBLIOGRAPHY|ZOTERO_BIBL|EN\.REFLIST/.test(i)) p.bibl = true;
+    }
+    return out;
+  }
+  let inPr = false;
+
+  async function read(bytes) {
+    const zip = entries(bytes);
+    const relMap = async (name) => {
+      const m = new Map();
+      walk(await zip.text(name), { open(n, a) { if (n === 'Relationship') m.set(attr(a, 'Id'), 'word/' + (attr(a, 'Target') || '').replace(/^\/word\//, '')); }, close() {} });
+      return m;
+    };
+    const main = await zip.text('word/document.xml');
+    if (!main) throw fail('notDocx');
+    const kindOf = styles(await zip.text('word/styles.xml')), ids = {};
+    inPr = false;
+    const out = blocks(main, kindOf, await relMap('word/_rels/document.xml.rels'), ids);
+    for (const part of ['footnotes', 'endnotes']) {
+      const xml = await zip.text(`word/${part}.xml`);
+      if (xml) out.push(...blocks(xml, kindOf, new Map(), ids, part).filter((b) => b.text.trim()));
+    }
+    if (!out.some((b) => b.text.trim())) throw fail('empty');
+    const label = numbering(await zip.text('word/numbering.xml'));
+    for (const b of out) { const l = b.num && label(b.num); if (l) b.label = l; }
+    const modified = (await zip.text('docProps/core.xml')).match(/<dcterms:modified[^>]*>([^<]+)/)?.[1];
+    return { blocks: out, image: zip.read, modified: Date.parse(modified) || null };
+  }
+  return { read };
+})();
+globalThis.Docx = Docx;
+</script>
+<script>
+'use strict';
+// The comparison, without anything from the screen, so that test.js can run it.
+// lines -> tokens (words and amounts) -> which old line belongs to which new line -> what changed inside a line.
+const Calc = (() => {
+  // ---------- units ----------
+  // [kind, [factor to the base unit, names...]...]. One-letter and mixed-case names count exactly as written (M is not m).
+  const UNITS = [
+    ['volume', [1, 'l', 'L', 'liter', 'litre', 'liters', 'litres'], [0.1, 'dl', 'dL'], [0.01, 'cl', 'cL'], [1e-3, 'ml', 'mL', 'milliliter', 'millilitre', 'milliliters'], [1e-6, 'µl', 'µL', 'ul', 'uL', 'microliter', 'microlitre', 'microliters'], [1e-9, 'nl', 'nL']],
+    ['mass', [1e3, 'kg'], [1, 'g', 'gr', 'gram', 'grams'], [1e-3, 'mg', 'milligram'], [1e-6, 'µg', 'ug', 'mcg', 'microgram'], [1e-9, 'ng', 'nanogram'], [1e-12, 'pg']],
+    ['time', [1, 's', 'sec', 'secs', 'second', 'seconds', 'seconde', 'seconden'], [60, 'min', 'mins', 'minute', 'minutes', 'minuut', 'minuten'], [3600, 'h', 'hr', 'hrs', 'hour', 'hours', 'u', 'uur', 'uren'], [86400, 'dag', 'dagen', 'day', 'days'], [604800, 'week', 'weken', 'weeks']],
+    ['temp', [1, '°C', '° C', '℃', 'graden Celsius', 'graden C', 'graden', 'degrees Celsius', 'degrees C']],
+    ['rcf', [1, 'x g', '× g', '* g', 'xg', '×g', '*g', 'rcf', 'g-kracht']],
+    ['rpm', [1, 'rpm', 'tpm', 'toeren', 'r/min', 'rev/min']],
+    ['molar', [1, 'M', 'molair', 'molar'], [1e-3, 'mM'], [1e-6, 'µM', 'uM'], [1e-9, 'nM'], [1e-12, 'pM']],
+    ['substance', [1, 'mol'], [1e-3, 'mmol'], [1e-6, 'µmol', 'umol'], [1e-9, 'nmol'], [1e-12, 'pmol'], [1e-15, 'fmol']],
+    ['percent', [1, '%', 'procent', 'percent']],
+    ['times', [1, 'x', 'X', '×', 'keer', 'maal', 'times']],
+    ['cycles', [1, 'cycli', 'cyclus', 'cycles', 'cycle']],
+    ['units', [1, 'U', 'IU', 'units', 'unit', 'eenheden'], [1e-3, 'mU'], [1e3, 'kU']],
+    ['length', [1, 'm', 'meter'], [0.01, 'cm'], [1e-3, 'mm'], [1e-6, 'µm', 'um'], [1e-9, 'nm']],
+    ['dalton', [1, 'Da'], [1e3, 'kDa']],
+    ['bases', [1, 'bp', 'nt'], [1e3, 'kb', 'kbp']],
+    ['voltage', [1, 'V', 'volt'], [1e3, 'kV']], ['current', [1, 'A'], [1e-3, 'mA']], ['power', [1, 'W', 'watt']],
+
+  ];
+  const unit = new Map();
+  for (const [dim, ...sizes] of UNITS) for (const [factor, ...names] of sizes) for (const n of names) unit.set(n, { dim, factor, id: names[0] });
+  const quote = (s) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&').replace(/ /g, '\\s?');
+  const names = [...unit.keys()].sort((a, b) => b.length - a.length);
+  const END = '(?![\\p{L}\\p{N}])';
+  const one = `(?:${names.map(quote).join('|')})`;
+  const UNIT = new RegExp(`(\\s*-?\\s*)(${one})(?:\\s?/\\s?(${one}))?${END}`, 'uy');
+  function findUnit(name) {
+    const s = name.replace(/[μ]/g, 'µ').replace(/º/g, '°').replace(/\s+/g, ' ');
+    const hit = unit.get(s) || unit.get(s.replace(/ /g, '')) || unit.get([...unit.keys()].find((k) => k.replace(/ /g, '') === s.replace(/ /g, '')));
+    return hit || (s.length > 2 ? unit.get(s.toLowerCase()) : null);
+  }
+  function unitAt(text, at) {
+    for (const s of [text, text.toLowerCase()]) { // 'Min' and 'SEC' only when the exact spelling is unknown
+      UNIT.lastIndex = at;
+      const m = UNIT.exec(s);
+      if (!m || s !== text && m[2].length < 3) continue;
+      const a = findUnit(m[2]), b = m[3] && findUnit(m[3]);
+      if (!a) continue;
+      if (!b) return { ...a, end: at + m[0].length };
+      const dim = a.dim === 'substance' && b.dim === 'volume' ? 'molar' : `${a.dim}/${b.dim}`;
+      return { dim, factor: a.factor / b.factor, id: `${a.id}/${b.id}`, end: at + m[0].length };
+    }
+    return null;
+  }
+
+  // ---------- numbers ----------
+  const SUPER = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+  const NUM = '(?:\\d{1,3}(?:[\\u00a0\\u202f\\u2009]\\d{3})+(?!\\d)|\\d{1,3}(?: 000)+(?!\\d)|\\d+(?:[.,]\\d+)*)';
+  const POWER = '10(?:\\^\\s?[-−]?\\d+|[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)';
+  const VALUE = `(?:(?:${NUM}\\s?[x×*·]\\s?)?${POWER}|${NUM}(?:[eE][-+]?\\d+)?)`;
+  const RANGE = new RegExp(`([-−–+]?)(${VALUE})(?:(\\s?(?:-|–|—|−|±|\\+/-)\\s?|\\s(?:tot|to|t/m|à)\\s)([-−]?)(${VALUE}))?`, 'uy');
+  const DATE = new RegExp(`(?:\\d{4}([-/.])\\d{1,2}\\1\\d{1,2}|\\d{1,2}([-/.])\\d{1,2}\\2\\d{2,4})${END}`, 'uy');
+  const RATIO = new RegExp(`\\d+(?:\\s?[:/]\\s?\\d+)+${END}`, 'uy');
+  const PH = new RegExp(`pH\\s*(?:[=:]|van|of)?\\s*(${NUM})${END}`, 'uy');
+  const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}'’⁰¹²³⁴⁵⁶⁷⁸⁹₀-₉]*(?:[-‑–][\p{L}\p{N}][\p{L}\p{N}\p{M}'’]*)*/uy;
+  const NAMED = [
+    ['temp', 'room', /(?:kamertemperatuur|room temperature)(?![\p{L}\p{N}-])/iuy], ['temp', 'room', /RT(?![\p{L}\p{N}-])/uy],
+    ['temp', 'ice', /(?:op|on|in) (?:ijs|ice)(?![\p{L}\p{N}-])/iuy],
+    ['time', 'overnight', /(?:overnight|o\/n|een nacht|gedurende de nacht)(?![\p{L}\p{N}-])/iuy],
+  ];
+  const SPELLED = {};
+  [['een', 'één', 'one'], ['twee', 'two'], ['drie', 'three'], ['vier', 'four'], ['vijf', 'five'], ['zes', 'six'], ['zeven', 'seven'], ['acht', 'eight'], ['negen', 'nine'], ['tien', 'ten'], ['elf', 'eleven'], ['twaalf', 'twelve']]
+    .forEach((w, i) => w.forEach((x) => { SPELLED[x] = i + 1; }));
+  const POINTS_TO = /^(stap|stappen|step|steps|figuur|figuren|figure|figures|fig|tabel|table|bijlage|appendix|hoofdstuk|chapter|paragraaf|section|pagina|page|versie|version|punt)$/i;
+  const STEP = /^(stap|stappen|step|steps|punt)$/i;
+  const NOT = new Set(['niet', 'geen', 'nooit', 'zonder', 'not', 'no', 'never', 'without', "don't", 'don’t', 'cannot']);
+
+  const LINK = new Set('de het een en of in op bij van met aan toe voor door over uit naar gedurende tot per na dan the a an and or at on by of with to for from into in during per after then'.split(' '));
+
+  // Does this document write 2,5 or 2.5? Needed for 1.500, which is 1.5 or 1500.
+  function decimalSign(text) {
+    const n = (re) => (text.match(re) || []).length;
+    const comma = n(/(?<![\d.,])\d+,\d{1,2}(?![\d.,]*\d)/g), dot = n(/(?<![\d.,])\d+\.\d{1,2}(?![\d.,]*\d)/g);
+    return comma > dot ? ',' : dot > comma ? '.' : null;
+  }
+  function parse(s, sign, dim) { // -> [number, unsure]
+    let factor = 1, unsure = false;
+    const power = s.match(new RegExp(`^(?:(.*?)\\s?[x×*·]\\s?)?(${POWER})$`, 'u'));
+    if (power) {
+      const e = power[2].slice(2).replace(/[\s^⁺]/g, '').replace(/[⁻−]/g, '-').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (c) => SUPER.indexOf(c));
+      factor = 10 ** Number(e);
+      if (!power[1]) return [factor, false];
+      s = power[1];
+    }
+    s = s.replace(/[\s\u00a0\u202f\u2009]/g, '');
+    const seps = s.match(/[.,]/g) || [];
+    if (seps.length > 1) {
+      const last = seps[seps.length - 1];
+      s = seps.every((c) => c === last) ? s.replaceAll(last, '') : s.replaceAll(last === ',' ? '.' : ',', '').replace(',', '.');
+    } else if (seps.length && /^[1-9]\d{0,2}[.,]\d{3}$/.test(s)) {
+      const thousands = dim === 'rpm' || dim === 'rcf' || (sign && s.includes(sign === ',' ? '.' : ','));
+      unsure = !thousands && !sign;
+      s = s.replace(/[.,]/, thousands ? '' : '.');
+    } else s = s.replace(',', '.');
+    return [Number(s) * factor, unsure];
+  }
+
+  // ---------- tokens ----------
+  const tidy = (s) => s.normalize('NFC').replace(/[\u00a0\u202f\u2009]/g, ' ').replace(/[‐‑–—−]/g, '-').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/μ/g, 'µ');
+  const round = (n) => Number(n.toPrecision(10));
+
+  // One cell or paragraph -> [{ type: 'word' | 'mark' | 'amount' | 'ref', text, key, like, at, end, ... }]
+  // key: equal keys mean the same; like: the same without the number, to recognise a step whose amounts changed.
+  function tokens(text, { sign = null, columnUnit = null } = {}) {
+    const out = [], raw = text, spin = /centrif|spin|draai|pellet/i.test(text);
+    text = text.replace(/μ/g, 'µ').replace(/º/g, '°'); // look-alikes, same length
+    const add = (type, at, end, key, more = {}) => { out.push({ type, at, end, text: raw.slice(at, end), key, like: key, ...more }); return end; };
+    const amount = (at, end, dim, values, more = {}) => add('amount', at, end, `${dim}:${values.map((v) => (typeof v === 'number' ? round(v) : v)).join('~')}`, { dim, values, like: `#${dim}`, ...more });
+    const at = (re, i) => { re.lastIndex = i; return re.exec(text); };
+    // The word in front of a number, also through 'steps 3, 4 and 5'.
+    const pointer = () => {
+      let k = out.length - 1;
+      while (k >= 1 && /^([.,]|en|and|of|or|-|t\/m|tot|to)$/.test(out[k].text) && (out[k - 1].type === 'ref' || out[k].text === '.')) k--;
+      return out[k]?.type === 'ref' ? out[k].of : out[k]?.type === 'word' && POINTS_TO.test(out[k].text) ? out[k].text : null;
+    };
+    function number(i) {
+      const date = at(DATE, i);
+      if (date) return add('word', i, i + date[0].length, tidy(date[0]));
+      const ratio = at(RATIO, i);
+      if (ratio) return amount(i, i + ratio[0].length, 'ratio', [ratio[0].replace(/\s/g, '').replaceAll('/', ':')]);
+      const m = at(RANGE, i);
+      if (!m) return 0;
+      let [, minus, a, sep, minus2, b] = m, end = i + m[0].length;
+      if (b && /^\s*[-–]$/.test(sep || '') && /\p{L}/u.test(text[end] || '') && !unitAt(text, end)) { b = undefined; end = i + minus.length + a.length; } // 5-10x stays a range, 16-18S does not
+      let u = unitAt(text, end);
+      if (!u && /[\p{L}\p{N}]/u.test(text[end] || '')) return 0; // 27F, 2nd: a name and not an amount
+      if (!u && /^['’′]/.test(text.slice(end))) return 0; // 5'-GCT
+      if (minus && u?.dim !== 'temp') return 0;
+      const of = !u && pointer();
+      if (of) return add('ref', i, end, tidy(m[0]).replace(/\s/g, ''), { of, step: STEP.test(of), numbers: [a, b].filter(Boolean), like: '#ref' });
+      const fromColumn = !u && columnUnit && !text.slice(0, i).trim() && !text.slice(end).trim();
+      if (fromColumn) u = { ...columnUnit, end };
+      if (u?.dim === 'mass' && u.id === 'g' && spin && parse(a, sign)[0] >= 50) u = { ...unit.get('rcf'), end: u.end };
+      const dim = u?.dim || 'number', f = u?.factor || 1;
+      const [x, ux] = parse(a, sign, dim), [y, uy] = b ? parse(b, sign, dim) : [];
+      const values = [x * f * (/[-−–]/.test(minus) ? -1 : 1)];
+      if (b) { if (/[±+]/.test(sep)) values.push('±'); values.push(y * f * (minus2 ? -1 : 1)); }
+      return amount(i, u?.end ?? end, dim, values, { unit: u?.id, unsure: !!(ux || uy), ...(fromColumn && { fromColumn: true }) });
+    }
+    for (let i = 0; i < text.length;) {
+      if (/\s/.test(text[i])) { i++; continue; }
+      const free = !/[\p{L}\p{N}]/u.test(text[i - 1] || '');
+      let end = 0;
+      if (free) {
+        for (const [dim, name, re] of NAMED) if (!end && at(re, i)) end = amount(i, re.lastIndex, dim, [name]);
+        const ph = !end && at(PH, i);
+        if (ph) { const [v, unsure] = parse(ph[1], sign, 'ph'); end = amount(i, i + ph[0].length, 'ph', [v], { unsure }); }
+        if (!end && /[\d\-−–+]/.test(text[i])) end = number(i);
+      }
+      if (!end) {
+        const w = at(WORD, i);
+        if (w) {
+          const n = SPELLED[w[0].toLowerCase()], u = n && unitAt(text, i + w[0].length);
+          if (u && u.dim !== 'times' && u.id.length > 0 && /^\s/.test(text.slice(i + w[0].length))) end = amount(i, u.end, u.dim, [n * u.factor], { unit: u.id });
+          else end = add('word', i, i + w[0].length, tidy(w[0]));
+        } else { const c = String.fromCodePoint(text.codePointAt(i)); end = add('mark', i, i + c.length, tidy(c)); }
+      }
+      // 1 h 30 min and 1 min 30 s are one time
+      const [p, q] = out.slice(-2);
+      if (q?.type === 'amount' && p?.type === 'amount' && p.dim === 'time' && q.dim === 'time' && p.unit !== q.unit && [p, q].every((x) => x.values.length === 1 && typeof x.values[0] === 'number')
+        && unit.get(p.unit)?.factor > unit.get(q.unit)?.factor && !text.slice(p.end, q.at).trim()) {
+        out.length -= 2;
+        amount(p.at, q.end, 'time', [p.values[0] + q.values[0]], { unit: `${p.unit}+${q.unit}` });
+      }
+      i = end;
+    }
+    return out;
+  }
+
+  // ---------- lines ----------
+  const TYPED = /^\s*((?:stap|step)\s+\d+(?:\.\d+)*\s*[.):]?|\d+(?:\.\d+)*[.)]|[a-z][.)])\s+(?=\S)/i;
+  const plainLabel = (s) => (s || '').replace(/^(stap|step)\s+/i, '').replace(/[.):\s]+$/, '');
+
+  // Paragraphs from docx.js -> lines. A table row is one line with several cells.
+  function fromBlocks(blocks) {
+    const lines = [];
+    let row = null;
+    for (const b of blocks) {
+      if (b.kind === 'toc') continue;
+      if (b.table) {
+        if (row?.table !== b.table || row.row !== b.row) lines.push(row = { table: b.table, row: b.row, cells: [], label: '' });
+        while (row.cells.length <= b.cell) row.cells.push('');
+        row.cells[b.cell] = [row.cells[b.cell], b.label && !row.cells[b.cell] && b.cell ? b.label : '', b.text.replace(/\s+/g, ' ').trim()].filter(Boolean).join(' ');
+        if (b.label && !b.cell) row.label = b.label;
+        continue;
+      }
+      row = null;
+      b.text.split('\n').forEach((s, i) => { if (s.trim()) lines.push(line(s, i ? '' : b.label, b.kind === 'heading' || b.kind === 'title')); });
+    }
+    return lines.filter((l) => l.cells.some((c) => c.trim()));
+  }
+  function line(s, label, heading) {
+    s = s.replace(/\t/g, ' ').trim();
+    const typed = !label && (s.match(TYPED) || (heading && s.match(/^(\d+(?:\.\d+)*)\s+(?=\S)/)));
+    return { cells: [typed ? s.slice(typed[0].length) : s], label: label || (typed ? typed[1].trim() : ''), ...(heading && { heading: true }) };
+  }
+  // Plain or pasted text. Tabs make a table row, '# ' makes a heading, and a line that goes on in lower case belongs to the line before (copied from a PDF).
+  function fromText(text) {
+    const lines = [];
+    let table = 0, row = 0, open = false;
+    for (const raw of text.replace(/^\uFEFF/, '').split(/\r\n?|\n/)) {
+      if (!raw.trim()) { open = false; row = 0; continue; }
+      if (/\S.*\t/.test(raw)) {
+        if (!row) table++;
+        lines.push({ table: `t${table}`, row: row++, cells: raw.split('\t').map((c) => c.trim()), label: '' });
+        open = false;
+        continue;
+      }
+      row = 0;
+      const h = raw.match(/^#{1,6}\s+(.+)/), last = lines[lines.length - 1];
+      if (!h && open && /^\s*[\p{Ll}(]/u.test(raw) && !TYPED.test(raw) && !/[.:;!?]\s*$/.test(last.cells[0])) { last.cells[0] += ' ' + raw.trim(); continue; }
+      lines.push(line(h ? h[1] : raw.replace(/^\s*[•▪◦·*-]\s+/, ''), '', !!h));
+      open = !h;
+    }
+    return lines;
+  }
+  function prepare(lines) {
+    const sign = decimalSign(lines.flatMap((l) => l.cells).join('\n'));
+    let section = 0, head = null;
+    return lines.map((l, index) => {
+      if (l.heading) section++;
+      if (l.table && (head?.table !== l.table || l.row === 0)) head = { table: l.table, units: l.cells.map((c) => {
+        const m = c.match(/[([]\s*([^()[\]]+?)\s*[)\]]\s*$/) || c.match(/\s(?:in|per)\s+(\S+)\s*$/), u = m && unitAt(m[1], 0);
+        return u && u.end === m[1].length ? u : null;
+      }) };
+      const toks = [];
+      l.cells.forEach((c, cell) => {
+        if (cell) toks.push({ type: 'cell', key: '|', like: '|', text: '', cell, at: 0, end: 0 });
+        for (const k of tokens(c, { sign, columnUnit: l.table && l.row > 0 ? head.units[cell] : null })) toks.push({ ...k, cell });
+      });
+      const bag = (f) => { const m = new Map(); let n = 0; for (const k of toks) if (k.type !== 'mark' && k.type !== 'cell') { const v = f(k).toLowerCase(); m.set(v, (m.get(v) || 0) + 1); n++; } return { m, n }; };
+      return { ...l, index, section, number: plainLabel(l.label), toks, key: toks.map((k) => k.key).join(' '), like: bag((k) => k.like), exact: bag((k) => k.key) };
+    });
+  }
+
+  // ---------- which line belongs to which ----------
+  const overlap = (a, b) => { if (!a.n || !b.n) return 0; let s = 0; for (const [k, n] of a.m) s += Math.min(n, b.m.get(k) || 0); return 2 * s / (a.n + b.n); };
+  const alike = (a, b) => (a.key === b.key ? 1 : (!!a.heading !== !!b.heading || !!a.table !== !!b.table ? 0.85 : 1) * (0.85 * overlap(a.like, b.like) + 0.12 * overlap(a.exact, b.exact) + (a.number && a.number === b.number ? 0.02 : 0)));
+  const ENOUGH = 0.45, MOVED = 0.75;
+
+  function align(A, B) {
+    const pair = new Map(); // old index -> new index
+    const only = (L) => { const m = new Map(); L.forEach((l, i) => m.set(l.key, m.has(l.key) ? -1 : i)); return m; };
+    const inB = only(B), shared = [...only(A)].filter(([k, i]) => i >= 0 && inB.get(k) >= 0).map(([k, i]) => [i, inB.get(k)]).sort((x, y) => x[0] - y[0]);
+    // longest series of identical lines in the same order
+    const tails = [], back = [];
+    shared.forEach(([, j], k) => { let lo = 0, hi = tails.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (shared[tails[mid]][1] < j) lo = mid + 1; else hi = mid; } back[k] = lo ? tails[lo - 1] : -1; tails[lo] = k; });
+    const anchors = [];
+    for (let k = tails[tails.length - 1] ?? -1; k >= 0; k = back[k]) anchors.unshift(shared[k]);
+    let a0 = 0, b0 = 0;
+    for (const [i, j] of [...anchors, [A.length, B.length]]) { between(a0, i, b0, j); if (i < A.length) pair.set(i, j); a0 = i + 1; b0 = j + 1; }
+    function between(a, aEnd, b, bEnd) {
+      const n = aEnd - a, m = bEnd - b;
+      if (!n || !m) return;
+      if (n * m > 9e6) throw Object.assign(new Error('tooLong'), { code: 'tooLong' });
+      const w = m + 1, best = new Float32Array((n + 1) * w), gain = new Float32Array(n * m);
+      for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) {
+        const g = gain[i * m + j] = alike(A[a + i], B[b + j]) - ENOUGH;
+        best[i * w + j] = Math.max(best[(i + 1) * w + j], best[i * w + j + 1], g > 0 ? g + best[(i + 1) * w + j + 1] : 0);
+      }
+      for (let i = 0, j = 0; i < n && j < m;) {
+        const g = gain[i * m + j], here = best[i * w + j];
+        if (g > 0 && here === Math.fround(g + best[(i + 1) * w + j + 1])) { pair.set(a + i, b + j); i++; j++; } else if (here === best[(i + 1) * w + j]) i++; else j++;
+      }
+    }
+    const taken = new Set(pair.values()), moved = new Set(), options = [];
+    for (const x of A) if (!pair.has(x.index) && x.like.n >= 3) for (const y of B) if (!taken.has(y.index)) { const s = alike(x, y); if (s >= MOVED) options.push([s, x.index, y.index]); }
+    for (const [, i, j] of options.sort((x, y) => y[0] - x[0])) if (!pair.has(i) && !taken.has(j)) { pair.set(i, j); taken.add(j); moved.add(j); }
+    return { pair, moved };
+  }
+
+  // ---------- what changed inside a line ----------
+  // Words count for more than amounts: '10 µl A and 5 µl B' against '5 µl A and 10 µl B' has two changed amounts.
+  const weight = (k) => ({ mark: 0.3, cell: 4, amount: 0.9, ref: 0.9 }[k.type] ?? (k.text.length > 3 ? 2 : 1));
+  // -> [{ same: [[old, new]...] } | { del: [...], ins: [...] }]
+  function diff(a, b) {
+    const n = a.length, m = b.length, w = m + 1, best = new Float32Array((n + 1) * w);
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) best[i * w + j] = a[i].key === b[j].key ? weight(a[i]) + best[(i + 1) * w + j + 1] : Math.max(best[(i + 1) * w + j], best[i * w + j + 1]);
+    const ops = [];
+    const last = (kind) => { const o = ops[ops.length - 1]; if (o && kind in o) return o; const x = kind === 'same' ? { same: [] } : { del: [], ins: [] }; ops.push(x); return x; };
+    let i = 0, j = 0;
+    while (i < n || j < m) {
+      if (i < n && j < m && a[i].key === b[j].key) last('same').same.push([a[i++], b[j++]]);
+      else if (j >= m || (i < n && best[(i + 1) * w + j] >= best[i * w + j + 1])) last('del').del.push(a[i++]);
+      else last('del').ins.push(b[j++]);
+    }
+    // A lone comma or short word between two changed parts reads better as part of the change.
+    for (let k = 1; k < ops.length - 1; k++) {
+      const [p, o, q] = ops.slice(k - 1, k + 2);
+      if (!o.same || o.same.some(([x]) => x.type === 'cell' || x.type === 'amount' || x.type === 'ref' || x.text.length > 3) || o.same.length > 2) continue;
+      if (!p.del.length || !p.ins.length || !q.del.length || !q.ins.length || [p, q].some((x) => [...x.del, ...x.ins].every((y) => y.type === 'amount' || y.type === 'ref'))) continue;
+      ops.splice(k - 1, 3, { del: [...p.del, ...o.same.map((x) => x[0]), ...q.del], ins: [...p.ins, ...o.same.map((x) => x[1]), ...q.ins] });
+      k--;
+    }
+    return ops;
+  }
+
+  const DIFFERENCE = new Set(['temp', 'ph']);
+  function change(from, to) {
+    const c = { dim: (to || from).dim, from: from || null, to: to || null, unsure: !!(from?.unsure || to?.unsure) };
+    const [x, y] = [from, to].map((k) => (k && k.values.length === 1 && typeof k.values[0] === 'number' ? k.values[0] : null));
+    if (from && to && from.dim === to.dim && x !== null && y !== null) {
+      if (DIFFERENCE.has(c.dim)) c.plus = round(y - x);
+      else if (x > 0 && y > 0) { c.factor = round(y / x); c.big = c.factor > 9.999 || c.factor < 0.10001; }
+    }
+    return c;
+  }
+  function inside(x, y) {
+    const ops = diff(x.toks, y.toks), kept = [], amounts = [], notation = [], refs = [], left = [], extra = [];
+    for (const o of ops) {
+      if (o.same) { for (const [p, q] of o.same) if (p.type === 'amount') { kept.push([p, q]); if ((p.unit || '') !== (q.unit || '')) notation.push({ from: p, to: q }); } continue; }
+      const del = o.del.filter((k) => k.type === 'amount'), ins = o.ins.filter((k) => k.type === 'amount');
+      const r1 = o.del.filter((k) => k.type === 'ref'), r2 = o.ins.filter((k) => k.type === 'ref');
+      while (r1.length && r2.length) refs.push([r1.shift(), r2.shift()]);
+      for (const p of [...del]) { const q = ins.find((k) => k.dim === p.dim); if (q) { amounts.push(change(p, q)); del.splice(del.indexOf(p), 1); ins.splice(ins.indexOf(q), 1); } }
+      while (del.length && ins.length) amounts.push(change(del.shift(), ins.shift()));
+      left.push(...del); extra.push(...ins);
+    }
+    // The same amount elsewhere in the sentence is only fine if it still belongs to the same word.
+    const shifted = [], next = (toks, k, step) => { let i = toks.indexOf(k) + step; while (toks[i]?.type === 'mark') i += step; return toks[i]?.type === 'word' ? toks[i].key.toLowerCase() : ''; };
+    const near = (toks, k) => [next(toks, k, 1), next(toks, k, -1)];
+    for (const same of [true, false]) for (const p of [...left]) {
+      const q = extra.find((k) => (same ? k.key === p.key : k.dim === p.dim));
+      if (!q) continue;
+      if (!same) amounts.push(change(p, q));
+      else { kept.push([p, q]); const [a1, a0] = near(x.toks, p), [b1, b0] = near(y.toks, q); if (!(a1 && a1 === b1) && !(a0 && a0 === b0)) shifted.push(q); }
+      left.splice(left.indexOf(p), 1); extra.splice(extra.indexOf(q), 1);
+    }
+    amounts.push(...left.map((p) => change(p, null)), ...extra.map((q) => change(null, q)));
+    amounts.sort((p, q) => { const pos = (c) => (c.to ? c.to.cell * 1e6 + c.to.at : c.from.cell * 1e6 + c.from.at); return pos(p) - pos(q); });
+    // Another word right behind an unchanged amount, or in the same table row: possibly another substance.
+    const fixed = new Map(ops.flatMap((o) => (o.same || []).filter(([p]) => p.type === 'amount'))), beside = [];
+    const words = (toks, k) => (x.table ? toks : toks.slice(toks.indexOf(k) + 1).filter((z) => z.type !== 'mark').slice(0, 2)).filter((z) => z.type === 'word' && !LINK.has(z.text.toLowerCase()));
+    const del = new Set(ops.flatMap((o) => o.del || [])), ins = new Set(ops.flatMap((o) => o.ins || []));
+    for (const [p, q] of fixed) if (words(x.toks, p).some((z) => del.has(z)) || words(y.toks, q).some((z) => ins.has(z))) beside.push(q);
+    const nots = (toks) => toks.filter((k) => k.type === 'word' && NOT.has(tidy(k.text).toLowerCase())).map((k) => k.text.toLowerCase());
+    const n1 = nots(x.toks), n2 = nots(y.toks);
+    const not = [...n2.filter((w) => !n1.includes(w)).map((word) => ({ word, added: true })), ...n1.filter((w) => !n2.includes(w)).map((word) => ({ word, added: false }))];
+    return { ops, kept, amounts, notation, refs, shifted, beside: x.table ? beside.slice(0, 1) : beside, not: n1.length !== n2.length ? not : [] };
+  }
+
+  // ---------- everything together ----------
+  const compare = (oldLines, newLines) => pairwise(prepare(oldLines), prepare(newLines));
+  function pairwise(A, B) {
+    const { pair, moved } = align(A, B), from = new Map([...pair].map(([i, j]) => [j, i]));
+    // Where did the old step with this number go? null: unknown, '' : removed, otherwise its new number.
+    const nowAt = (number, line) => {
+      let c = A.filter((l) => l.number === number && !l.heading);
+      if (c.length > 1) c = c.filter((l) => l.section === line.section);
+      if (c.length !== 1) return null;
+      const j = pair.get(c[0].index);
+      return j === undefined ? '' : B[j].number || null;
+    };
+    const rows = [];
+    let i = 0;
+    const gone = (until) => { for (; i < until; i++) if (!pair.has(i)) rows.push({ type: 'removed', old: A[i], new: null, amounts: [], notation: [], not: [], stale: [] }); };
+    for (const y of B) {
+      const k = from.get(y.index);
+      if (k === undefined) { rows.push({ type: 'added', old: null, new: y, amounts: [], notation: [], not: [], stale: [] }); continue; }
+      const x = A[k], d = inside(x, y), stale = [];
+      if (!moved.has(y.index)) { gone(k); i = k + 1; }
+      for (const o of d.ops) for (const [p] of o.same || []) if (p.type === 'ref' && p.step) for (const n of p.numbers) { const now = nowAt(n, x); if (now !== null && now !== n) stale.push({ number: n, now }); }
+      const renumbered = d.refs.length > 0 && d.refs.every(([p, q]) => p.step && p.numbers.length === q.numbers.length && p.numbers.every((n, z) => nowAt(n, x) === q.numbers[z]));
+      const changed = d.ops.some((o) => o.del);
+      rows.push({ type: moved.has(y.index) ? 'moved' : changed || d.notation.length || stale.length ? 'changed' : 'same', old: x, new: y, ...d, changed, renumbered, stale });
+    }
+    gone(A.length);
+    for (const r of rows) r.check = r.type === 'added' || r.type === 'removed' || ['amounts', 'stale', 'not', 'shifted', 'beside'].some((k) => r[k]?.length);
+    const count = (type) => rows.filter((r) => r.type === type).length;
+    return { rows, amounts: rows.reduce((s, r) => s + r.amounts.length, 0), added: count('added'), removed: count('removed'), moved: count('moved'), changed: count('changed'),
+      check: rows.filter((r) => r.check).length, different: rows.filter((r) => r.type !== 'same').length };
+  }
+  // Three or more versions: follows every step, and every amount in it, from the first version to the last.
+  // -> [{ lines: [line or null per version], events: [what happened per version], tracks: [[amount or null per version]...] }]
+  function history(versions) {
+    const V = versions.map(prepare), n = V.length, blank = (v) => Array.from({ length: n }, () => v);
+    const begin = (line, j) => { const s = { lines: blank(null), events: blank(null), tracks: [], last: j }; s.lines[j] = line; s.tracks = line.toks.filter((k) => k.type === 'amount').map((k) => { const x = blank(null); x[j] = k; return x; }); return s; };
+    let steps = V[0].map((l) => begin(l, 0));
+    for (let j = 1; j < n; j++) {
+      const byOld = new Map(steps.filter((s) => s.last === j - 1).map((s) => [s.lines[j - 1].index, s])), order = [];
+      const ended = steps.filter((s) => s.last < j - 1), result = pairwise(V[j - 1], V[j]);
+      // continues step s, last seen in version i, with a line of version j
+      const go = (s, i, row) => {
+        for (const [p, q] of [...row.kept, ...row.amounts.filter((c) => c.from && c.to).map((c) => [c.from, c.to])]) { const x = s.tracks.find((y) => y[i] === p); if (x) x[j] = q; }
+        const linked = new Set(s.tracks.map((x) => x[j]));
+        for (const k of row.new.toks) if (k.type === 'amount' && !linked.has(k)) { // an amount that came back continues its old row
+          const old = s.tracks.find((x) => !x[j] && !x[i] && x.some((y) => y?.key === k.key)), x = old || blank(null);
+          x[j] = k;
+          if (!old) s.tracks.push(x);
+        }
+        s.lines[j] = row.new; s.events[j] = row; s.last = j;
+      };
+      for (const row of result.rows) {
+        if (row.type === 'added') {
+          let best = null, score = MOVED;
+          for (const s of ended) if (s.last < j - 1) { const x = alike(s.lines[s.last], row.new); if (x >= score && s.lines[s.last].like.n >= 3) { best = s; score = x; } }
+          if (best) { const i = best.last, d = inside(best.lines[i], row.new); go(best, i, { type: 'returned', old: best.lines[i], new: row.new, ...d, stale: [], changed: d.ops.some((o) => o.del) }); order.push(best); } else { const s = begin(row.new, j); s.events[j] = row; order.push(s); }
+          continue;
+        }
+        const s = byOld.get(row.old.index);
+        if (row.type === 'removed') s.events[j] = row; else go(s, j - 1, row);
+        order.push(s);
+      }
+      // Steps that ended earlier stay behind the step that they followed.
+      steps.forEach((s, i) => { if (order.includes(s)) return; let k = i - 1; while (k >= 0 && !order.includes(steps[k])) k--; order.splice(k < 0 ? 0 : order.indexOf(steps[k]) + 1, 0, s); });
+      steps = order;
+    }
+    for (const s of steps) {
+      s.tracks = s.tracks.filter((x) => new Set(x.map((k, j) => (s.lines[j] ? k?.key ?? '' : null)).filter((k) => k !== null)).size > 1);
+      s.different = s.events.some((e) => e && e.type !== 'same');
+    }
+    return steps;
+  }
+  return { compare, history, fromBlocks, fromText, tokens, decimalSign };
+})();
+globalThis.Calc = Calc;
+</script>
+<script>
+'use strict';
+// Invented protocols for the example button. Not a validated method: do not use them in a laboratory.
+globalThis.Example = {
+  nl: {
+    old: { name: 'DNA-isolatie v1 (verzonnen)', text: `# DNA-isolatie uit wangslijmvlies
+Verzonnen voorbeeld, niet gebruiken in het lab.
+# Lysis
+1. Knip de wattenstaaf af in een buis van 1,5 ml.
+2. Voeg 400 µl lysisbuffer en 20 µl proteïnase K toe.
+3. Vortex 10 s.
+4. Incubeer 1 uur bij 56 °C en meng elke 10 min.
+5. Verwijder de wattenstaaf.
+# Zuivering
+6. Voeg 200 µl ethanol toe en meng door zwenken.
+7. Breng het mengsel over op de kolom en centrifugeer 1 min bij 8.000 x g.
+8. Was twee keer met 500 µl wasbuffer.
+9. Herhaal stap 7 als er vloeistof op de kolom blijft staan.
+10. Elueer met 50 µl elutiebuffer en laat 1 min staan bij kamertemperatuur.
+11. Bewaar het eluaat bij -20 °C.
+# PCR-mix
+Onderdeel	Volume (µl)	Eindconcentratie
+Mastermix	12,5	1x
+Primer F	1	0,4 µM
+Primer R	1	0,4 µM
+Water	8,5	
+DNA	2	` },
+    new: { name: 'DNA-isolatie v2 (verzonnen)', text: `# DNA-isolatie uit wangslijmvlies
+Verzonnen voorbeeld, niet gebruiken in het lab.
+# Lysis
+1. Knip de wattenstaaf af in een buis van 1,5 ml.
+2. Voeg 0,4 ml lysisbuffer en 25 µl proteïnase K toe.
+3. Vortex 10 s.
+4. Incubeer 90 min bij 56 °C en meng elke 10 min.
+5. Centrifugeer kort om druppels uit het deksel te halen.
+6. Verwijder de wattenstaaf.
+# Zuivering
+7. Voeg 200 µl ethanol toe en meng door zwenken, niet vortexen.
+8. Breng het mengsel over op de kolom en centrifugeer 1 min bij 8.000 x g.
+9. Was twee keer met 500 µl wasbuffer.
+10. Herhaal stap 7 als er vloeistof op de kolom blijft staan.
+11. Elueer met 5 µl elutiebuffer en laat 5 min staan bij kamertemperatuur.
+12. Bewaar het eluaat bij -80 °C.
+# PCR-mix
+Onderdeel	Volume (µl)	Eindconcentratie
+Mastermix	12,5	1x
+Primer F	0,5	0,2 µM
+Primer R	0,5	0,2 µM
+Water	9,5	
+DNA	2	` },
+  },
+  en: {
+    old: { name: 'DNA extraction v1 (invented)', text: `# DNA extraction from cheek swabs
+Invented example, do not use in the lab.
+# Lysis
+1. Cut the swab into a 1.5 ml tube.
+2. Add 400 µl lysis buffer and 20 µl proteinase K.
+3. Vortex for 10 s.
+4. Incubate for 1 hour at 56 °C and mix every 10 min.
+5. Remove the swab.
+# Clean-up
+6. Add 200 µl ethanol and mix by inverting.
+7. Transfer the mixture to the column and centrifuge for 1 min at 8,000 x g.
+8. Wash twice with 500 µl wash buffer.
+9. Repeat step 7 if liquid remains on the column.
+10. Elute with 50 µl elution buffer and leave for 1 min at room temperature.
+11. Store the eluate at -20 °C.
+# PCR mix
+Component	Volume (µl)	Final concentration
+Master mix	12.5	1x
+Primer F	1	0.4 µM
+Primer R	1	0.4 µM
+Water	8.5	
+DNA	2	` },
+    new: { name: 'DNA extraction v2 (invented)', text: `# DNA extraction from cheek swabs
+Invented example, do not use in the lab.
+# Lysis
+1. Cut the swab into a 1.5 ml tube.
+2. Add 0.4 ml lysis buffer and 25 µl proteinase K.
+3. Vortex for 10 s.
+4. Incubate for 90 min at 56 °C and mix every 10 min.
+5. Spin briefly to collect drops from the lid.
+6. Remove the swab.
+# Clean-up
+7. Add 200 µl ethanol and mix by inverting, do not vortex.
+8. Transfer the mixture to the column and centrifuge for 1 min at 8,000 x g.
+9. Wash twice with 500 µl wash buffer.
+10. Repeat step 7 if liquid remains on the column.
+11. Elute with 5 µl elution buffer and leave for 5 min at room temperature.
+12. Store the eluate at -80 °C.
+# PCR mix
+Component	Volume (µl)	Final concentration
+Master mix	12.5	1x
+Primer F	0.5	0.2 µM
+Primer R	0.5	0.2 µM
+Water	9.5	
+DNA	2	` },
+  },
+};
+// A third version, for comparing more than two: one mistake of version 2 is corrected and one amount changes again.
+for (const [lang, name, swaps] of [
+  ['nl', 'DNA-isolatie v3 (verzonnen)', [['25 µl proteïnase', '30 µl proteïnase'], ['Herhaal stap 7', 'Herhaal stap 8'], ['Elueer met 5 µl', 'Elueer met 50 µl']]],
+  ['en', 'DNA extraction v3 (invented)', [['25 µl proteinase', '30 µl proteinase'], ['Repeat step 7', 'Repeat step 8'], ['Elute with 5 µl', 'Elute with 50 µl']]],
+]) Example[lang].third = { name, text: swaps.reduce((s, [a, b]) => s.replace(a, b), Example[lang].new.text) };
+</script>
+<script>
+'use strict';
+globalThis.TEXT = {
+  nl: {
+    app: 'Protocolvergelijker', startTitle: 'Zie wat er in een protocol is veranderd',
+    startText: 'Open twee of meer versies. Veranderde hoeveelheden, tijden en temperaturen staan apart, zodat je ze niet mist.',
+    old: 'Oude versie', new: 'Nieuwe versie', choose: 'Kies een Word-bestand', drop: 'of sleep het hierheen', paste: 'Tekst plakken', pasteLabel: 'Plak hier de tekst van het protocol, bijvoorbeeld uit een pdf', use: 'Gebruik deze tekst', pasted: 'Geplakte tekst', other_file: 'Ander bestand',
+    example: 'Open het voorbeeld', example3: 'Voorbeeld met 3 versies', privacy: 'Je bestanden blijven op je eigen computer.', swap: 'Wissel oud en nieuw',
+    needOther: 'Kies nu de andere versie.', order: 'De volgorde is bepaald met de datum van de bestanden. Klopt die niet, klik dan op Wissel oud en nieuw.',
+    bad_oldDoc: '{name} is een oud Word-bestand (.doc) of heeft een wachtwoord. Sla het in Word op als .docx zonder wachtwoord.', bad_notDocx: '{name} kan niet worden gelezen. Gebruik een .docx- of .txt-bestand, of plak de tekst.', bad_pdf: '{name} is een pdf. Kopieer de tekst uit de pdf en gebruik Tekst plakken.', bad_damaged: '{name} is beschadigd.', bad_empty: 'In {name} staat geen tekst.', bad_tooLong: 'Deze documenten verschillen te veel en zijn te lang om te vergelijken.',
+    none: 'Geen verschillen gevonden in de tekst', amounts_1: '1 hoeveelheid, tijd of instelling veranderd', amounts_n: '{n} hoeveelheden, tijden of instellingen veranderd', amounts_0: 'Geen hoeveelheden, tijden of instellingen veranderd in bestaande stappen',
+    added_n: '{n} toegevoegd', removed_n: '{n} vervallen', moved_n: '{n} verplaatst', changed_n: '{n} gewijzigd', linesIntro: 'Stappen en regels:',
+    addFile: 'Voeg een versie toe', addPaste: 'Versie plakken', orderMany: 'De volgorde is bepaald met de datum van de bestanden. Met de pijlen verander je die.',
+    show_course: 'Alle versies', course_1: '1 stap of regel veranderd over {v} versies', course_n: '{n} stappen of regels veranderd over {v} versies', courseIntro: 'Een gekleurd vak is anders dan de versie ervoor.', figuresMany: 'De afbeeldingen zijn niet in elke versie gelijk. Vergelijk die zelf.',
+    version: 'Versie {n}', c_step: 'Stap', stepItself: 'Stap zelf', notThere: 'geen', asIn: 'zoals in versie {n}', isBack: 'Terug', beside2: 'Zet {a} en {b} naast elkaar', earlier: 'Zet versie {v} eerder', later: 'Zet versie {v} later', takeOut: 'Haal versie {v} weg',
+    show: 'Toon', show_check: 'Eerst nakijken', show_different: 'Alle verschillen', show_all: 'Hele protocol', nothingHere: 'Hier staat niets. Kies Alle verschillen om de overige wijzigingen te zien.',
+    save: 'Lijst opslaan', print: 'Afdrukken', skipped_1: '1 regel zonder verschil', skipped_n: '{n} regels zonder verschil', hidden_1: '1 regel niet getoond', hidden_n: '{n} regels niet getoond',
+    isAdded: 'Nieuw', isRemoved: 'Vervallen', isMoved: 'Verplaatst', isChanged: 'Gewijzigd', wasStep: 'stond bij {n}', onlyNew: 'erbij', onlyOld: 'weg', textOnly: 'Tekst gewijzigd', renumbered: 'Verwijzing past bij de nieuwe nummers', sameAmount: 'Zelfde waarde, anders geschreven',
+    big: 'Factor 10 of meer: tikfout?', unsure: '{x} kan twee getallen betekenen', stale: 'Verwijst naar stap {n}, maar die is nu stap {now}', staleGone: 'Verwijst naar stap {n}, maar die is vervallen', shifted: '{x} staat nu bij iets anders', beside: 'Andere tekst bij {x}', notAdded: '“{w}” erbij', notRemoved: '“{w}” weg',
+    figures: 'De afbeeldingen zijn niet gelijk: {a} alleen in de oude versie, {b} alleen in de nieuwe. Vergelijk die zelf.',
+    dim_volume: 'Volume', dim_mass: 'Massa', dim_time: 'Tijd', dim_temp: 'Temperatuur', dim_rcf: 'Centrifuge', dim_rpm: 'Toerental', dim_molar: 'Concentratie', dim_percent: 'Percentage', dim_times: 'Aantal keer', dim_cycles: 'Cycli', dim_ratio: 'Verhouding', dim_ph: 'pH', dim_number: 'Getal', dim_other: 'Waarde',
+    outFile: 'protocol-verschillen.csv', c_type: 'Soort', c_oldStep: 'Oude stap', c_newStep: 'Nieuwe stap', c_what: 'Wat', c_from: 'Was', c_to: 'Wordt', c_note: 'Opmerking', c_oldText: 'Oude tekst', c_newText: 'Nieuwe tekst',
+    limits: ['De vergelijking is een hulpmiddel. Lees een nieuw protocol altijd zelf door voordat je ermee werkt.', 'Kopteksten, voetteksten, formules en de inhoud van afbeeldingen worden niet vergeleken. Voor afbeeldingen zie je alleen of het bestand anders is.', 'Bijgehouden wijzigingen in Word worden gelezen alsof ze zijn geaccepteerd.', 'Is één stap gesplitst in twee, dan staat het tweede deel als nieuwe stap in de lijst.', 'Kamertemperatuur, op ijs en overnight worden herkend, maar niet omgerekend naar graden of uren.', 'Een getal als 1.500 kan 1,5 of 1500 zijn. Het programma kijkt hoe de rest van het document getallen schrijft en waarschuwt als dat geen antwoord geeft.', 'Een verwijzing naar een stap wordt alleen gecontroleerd als het stapnummer maar één keer voorkomt.'],
+  },
+  en: {
+    app: 'Protocol comparer', startTitle: 'See what changed in a protocol',
+    startText: 'Open two or more versions. Changed amounts, times and temperatures are set apart, so you do not miss them.',
+    old: 'Old version', new: 'New version', choose: 'Choose a Word file', drop: 'or drag it here', paste: 'Paste text', pasteLabel: 'Paste the text of the protocol here, for example from a PDF', use: 'Use this text', pasted: 'Pasted text', other_file: 'Another file',
+    example: 'Open the example', example3: 'Example with 3 versions', privacy: 'Your files stay on your own computer.', swap: 'Swap old and new',
+    needOther: 'Now choose the other version.', order: 'The order comes from the dates of the files. If it is wrong, click Swap old and new.',
+    bad_oldDoc: '{name} is an old Word file (.doc) or has a password. Save it in Word as .docx without a password.', bad_notDocx: '{name} cannot be read. Use a .docx or .txt file, or paste the text.', bad_pdf: '{name} is a PDF. Copy the text from the PDF and use Paste text.', bad_damaged: '{name} is damaged.', bad_empty: '{name} contains no text.', bad_tooLong: 'These documents differ too much and are too long to compare.',
+    none: 'No differences found in the text', amounts_1: '1 amount, time or setting changed', amounts_n: '{n} amounts, times or settings changed', amounts_0: 'No amounts, times or settings changed in existing steps',
+    added_n: '{n} added', removed_n: '{n} removed', moved_n: '{n} moved', changed_n: '{n} edited', linesIntro: 'Steps and lines:',
+    addFile: 'Add a version', addPaste: 'Paste a version', orderMany: 'The order comes from the dates of the files. Use the arrows to change it.',
+    show_course: 'All versions', course_1: '1 step or line changed across {v} versions', course_n: '{n} steps or lines changed across {v} versions', courseIntro: 'A coloured cell differs from the version before it.', figuresMany: 'The pictures are not the same in every version. Compare those yourself.',
+    version: 'Version {n}', c_step: 'Step', stepItself: 'Step itself', notThere: 'none', asIn: 'as in version {n}', isBack: 'Back again', beside2: 'Put {a} and {b} side by side', earlier: 'Move version {v} earlier', later: 'Move version {v} later', takeOut: 'Take out version {v}',
+    show: 'Show', show_check: 'Check first', show_different: 'All differences', show_all: 'Whole protocol', nothingHere: 'Nothing here. Choose All differences to see the other edits.',
+    save: 'Save list', print: 'Print', skipped_1: '1 line without a difference', skipped_n: '{n} lines without a difference', hidden_1: '1 line not shown', hidden_n: '{n} lines not shown',
+    isAdded: 'New', isRemoved: 'Removed', isMoved: 'Moved', isChanged: 'Changed', wasStep: 'was at {n}', onlyNew: 'added', onlyOld: 'gone', textOnly: 'Text edited', renumbered: 'Reference fits the new numbers', sameAmount: 'Same value, written differently',
+    big: 'Factor 10 or more: typo?', unsure: '{x} can mean two numbers', stale: 'Refers to step {n}, but that is now step {now}', staleGone: 'Refers to step {n}, but that was removed', shifted: '{x} now belongs to something else', beside: 'Other text next to {x}', notAdded: '“{w}” added', notRemoved: '“{w}” gone',
+    figures: 'The pictures are not the same: {a} only in the old version, {b} only in the new one. Compare those yourself.',
+    dim_volume: 'Volume', dim_mass: 'Mass', dim_time: 'Time', dim_temp: 'Temperature', dim_rcf: 'Centrifuge', dim_rpm: 'Speed', dim_molar: 'Concentration', dim_percent: 'Percentage', dim_times: 'Number of times', dim_cycles: 'Cycles', dim_ratio: 'Ratio', dim_ph: 'pH', dim_number: 'Number', dim_other: 'Value',
+    outFile: 'protocol-differences.csv', c_type: 'Kind', c_oldStep: 'Old step', c_newStep: 'New step', c_what: 'What', c_from: 'Was', c_to: 'Becomes', c_note: 'Note', c_oldText: 'Old text', c_newText: 'New text',
+    limits: ['The comparison is an aid. Always read a new protocol yourself before you work with it.', 'Headers, footers, equations and the content of pictures are not compared. For pictures you only see whether the file differs.', 'Tracked changes in Word are read as if they were accepted.', 'If one step was split in two, the second part is listed as a new step.', 'Room temperature, on ice and overnight are recognised, but not converted to degrees or hours.', 'A number such as 1.500 can be 1.5 or 1500. The program looks at how the rest of the document writes numbers and warns if that gives no answer.', 'A reference to a step is only checked if that step number occurs once.'],
+  },
+};
+</script>
+<script>
+'use strict';
+// The screen. kit.js supplies $, el, t, num, download, readText, onFiles, seal and start.
+const docs = { old: null, new: null }; // the two that stand side by side: { name, lines, date, pictures }
+let versions = []; // all of them, oldest first; docs.old and docs.new are two of these
+let steps = null, sorted = true; // steps: Calc.history, from three versions on. sorted: false once the person chose an order
+let result = null, show = 'check', message = null, side = null, isExample = false;
+const opened = new Set(); // folded stretches that are opened
+
+// ---------- reading ----------
+async function read(file) {
+  if (/\.pdf$/i.test(file.name)) throw Object.assign(new Error('pdf'), { code: 'pdf' });
+  let doc;
+  if (/\.(txt|md)$/i.test(file.name)) doc = { lines: Calc.fromText(await readText(file)), pictures: [] };
+  else {
+    const d = await Docx.read(new Uint8Array(await file.arrayBuffer())), pictures = [];
+    for (const name of new Set(d.blocks.flatMap((b) => b.images).filter(Boolean))) {
+      const bytes = await d.image(name);
+      if (bytes) pictures.push([...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].join());
+    }
+    doc = { lines: Calc.fromBlocks(d.blocks), pictures, date: d.modified };
+  }
+  if (!doc.lines.length) throw Object.assign(new Error('empty'), { code: 'empty' });
+  return { ...doc, name: file.name, date: doc.date || file.lastModified };
+}
+const drop = () => { docs.old = docs.new = null; versions = []; isExample = false; sorted = true; };
+// Puts a version on one side, or adds it to the row when no side is meant.
+function place(doc, at) {
+  if (!at && docs.old && docs.new) versions.push(doc);
+  else {
+    at ||= docs.old && !docs.new ? 'new' : 'old';
+    const i = versions.indexOf(docs[at]);
+    if (i >= 0) versions[i] = doc; else if (at === 'old') versions.unshift(doc); else versions.push(doc);
+    docs[at] = doc;
+  }
+}
+async function open(files) {
+  const at = side;
+  side = null;
+  if (isExample) drop();
+  message = null;
+  const got = [];
+  for (const f of files) {
+    try { got.push(await read(f)); } catch (e) { message = [`bad_${['oldDoc', 'notDocx', 'pdf', 'damaged', 'empty'].includes(e.code) ? e.code : 'damaged'}`, { name: f.name }]; }
+  }
+  if (!got.length) { render(); return; }
+  got.sort((a, b) => a.date - b.date);
+  const before = versions.length;
+  if (got.length === 1) place(got[0], at); else versions.push(...got);
+  // Dates decide the order, unless the person placed the versions, or one of them has no date.
+  if (got.length === 1 && before < 2) sorted = false;
+  else if (sorted && !(got.length === 1 && at) && versions.every((v) => v.date)) { versions.sort((a, b) => a.date - b.date); message ||= [versions.length > 2 ? 'orderMany' : 'order']; }
+  if (versions.length > before && versions.length > 1) ends();
+  compare();
+}
+const ends = () => { docs.old = versions[0]; docs.new = versions[versions.length - 1]; };
+function compare(view) {
+  result = steps = null;
+  opened.clear();
+  if (docs.old && docs.new) {
+    try {
+      result = Calc.compare(docs.old.lines, docs.new.lines);
+      if (versions.length > 2) steps = Calc.history(versions.map((v) => v.lines));
+    } catch (e) { if (e.code !== 'tooLong') throw e; message = ['bad_tooLong']; result = null; }
+    if (result) show = view === 'pair' || !steps ? (result.check ? 'check' : 'different') : 'course';
+  } else if (!message && (docs.old || docs.new)) message = ['needOther'];
+  render();
+}
+function pair(a, b) { docs.old = a; docs.new = b; message = null; compare('pair'); }
+function move(i, by) {
+  const [v] = versions.splice(i, 1);
+  versions.splice(i + by, 0, v);
+  sorted = false;
+  message = null;
+  ends();
+  compare();
+  $('sheet').querySelector(`[data-move="${i + by}"]`)?.focus();
+}
+function remove(i) { versions.splice(i, 1); message = null; ends(); compare(); }
+
+// ---------- pieces of a row ----------
+const SHOWN = ['volume', 'mass', 'time', 'temp', 'rcf', 'rpm', 'molar', 'percent', 'times', 'cycles', 'ratio', 'ph', 'number'];
+const dimName = (d) => t('dim_' + (SHOWN.includes(d) ? d : /^(mass|units|substance)\/volume$/.test(d) ? 'molar' : 'other'));
+const said = (k) => k.text.trim() + (k.fromColumn ? ` ${k.unit}` : '');
+const signed = (n) => (n > 0 ? '+' : '−') + num(Math.abs(n));
+const effect = (c) => (c.plus !== undefined ? signed(c.plus) + (c.dim === 'temp' ? ' °C' : '') : c.factor ? `×${num(c.factor, c.factor < 0.1 ? 4 : 2)}` : '');
+const notes = (r) => [
+  ...r.stale.map((s) => t(s.now ? 'stale' : 'staleGone', { n: s.number, now: s.now })),
+  ...(r.shifted || []).map((k) => t('shifted', { x: k.text.trim() })),
+  ...(r.beside || []).map((k) => t('beside', { x: k.text.trim() })),
+  ...r.not.map((n) => t(n.added ? 'notAdded' : 'notRemoved', { w: n.word })),
+];
+const doubts = (c) => [...(c.big ? [t('big')] : []), ...[c.from, c.to].filter((k) => k?.unsure).map((k) => t('unsure', { x: k.text.trim() }))];
+
+// The text of one side, with the changed tokens marked. Text between two marked tokens is marked too.
+function sideText(line, r, which) {
+  const box = el(line.heading ? 'h4' : 'p', { className: 'text' });
+  if (line.label) box.append(el('span', { className: 'step' }, line.label), ' ');
+  const marked = new Set(r.type === 'changed' || r.type === 'moved' ? r.ops.flatMap((o) => o[which === 'old' ? 'del' : 'ins'] || []) : []);
+  const cells = line.cells.map(() => []);
+  for (const k of line.toks) if (k.type !== 'cell') cells[k.cell].push(k);
+  line.cells.forEach((text, c) => {
+    const out = line.cells.length > 1 ? el('span', { className: 'cell' }) : box;
+    let at = 0;
+    for (let i = 0; i < cells[c].length; i++) {
+      const k = cells[c][i];
+      if (!marked.has(k)) continue;
+      let j = i, big = k.type === 'amount';
+      while (cells[c][j + 1] && marked.has(cells[c][j + 1]) && (cells[c][j + 1].type === 'amount') === big) j++;
+      out.append(text.slice(at, k.at), el(which === 'old' ? 'del' : 'ins', { className: big ? 'amount' : '' }, text.slice(k.at, cells[c][j].end)));
+      at = cells[c][j].end;
+      i = j;
+    }
+    out.append(text.slice(at));
+    if (out !== box) box.append(out);
+  });
+  return box;
+}
+function middle(r) {
+  const out = [];
+  if (r.type === 'added' || r.type === 'removed' || r.type === 'moved') {
+    out.push(el('p', { className: 'tag' }, t({ added: 'isAdded', removed: 'isRemoved', moved: 'isMoved' }[r.type]), ...(r.type === 'moved' && r.old.label ? [' ', el('span', {}, `(${t('wasStep', { n: r.old.label })})`)] : [])));
+  }
+  for (const c of r.amounts) {
+    const e = effect(c);
+    out.push(el('div', { className: 'amt' }, el('span', { className: 'dim' }, dimName(c.dim)),
+      el('p', { className: 'val' }, ...(c.from ? [el('span', { className: 'was' }, said(c.from))] : []), c.from && c.to ? ' → ' : '', ...(c.to ? [el('span', { className: 'is' }, said(c.to))] : []), ...(c.from && c.to ? [] : [' ', el('span', { className: 'eff' }, t(c.to ? 'onlyNew' : 'onlyOld'))])),
+      ...(e ? [el('span', { className: 'eff' }, e)] : []), ...doubts(c).map((x) => el('p', { className: 'alert' }, x))));
+  }
+  for (const x of notes(r)) out.push(el('p', { className: 'alert' }, x));
+  for (const n of r.notation) out.push(el('div', { className: 'quiet' }, `${said(n.from)} = ${said(n.to)}`, el('br'), t('sameAmount')));
+  if (r.renumbered) out.push(el('p', { className: 'quiet' }, t('renumbered')));
+  if (r.type === 'changed' && !out.length) out.push(el('p', { className: 'quiet' }, t('textOnly')));
+  return out;
+}
+const row = (r) => el('article', { className: `cols line ${r.type}` },
+  el('div', { className: 'old' }, ...(r.old ? [sideText(r.old, r, 'old')] : [])),
+  el('div', { className: 'spine' }, ...middle(r)),
+  el('div', { className: 'new' }, ...(r.new ? [sideText(r.new, r, 'new')] : [])));
+
+// ---------- three or more versions ----------
+// What to say about a step in one version, apart from its amounts.
+function happened(s, j) {
+  const e = s.events[j];
+  if (!e) return '';
+  const kind = { added: 'isAdded', removed: 'isRemoved', moved: 'isMoved', returned: 'isBack' }[e.type];
+  return kind ? t(kind) : e.type === 'changed' && e.changed && !e.amounts.length ? t(e.renumbered ? 'renumbered' : 'textOnly') : '';
+}
+const stepName = (s) => { const l = s.lines[s.last]; return [l.label, l.cells.filter(Boolean).join(', ')].filter(Boolean).join(' '); };
+// -> per changed step: its rows, each with one cell per version
+function course() {
+  return steps.filter((s) => s.different).map((s) => {
+    const rows = s.tracks.map((x) => ({ dim: x.find(Boolean).dim, cells: x.map((k, j) => {
+      const p = x[j - 1], change = j > 0 && !!s.lines[j] && !!s.lines[j - 1] && (k?.key !== p?.key), back = change && k ? x.findIndex((y, i) => i < j && y?.key === k.key) : -1;
+      return { text: k ? said(k) : s.lines[j] ? t('notThere') : '', change, back, alerts: change ? (s.events[j]?.amounts || []).filter((c) => (k ? c.to === k : c.from === p)).flatMap(doubts) : [] };
+    }) }));
+    const other = versions.map((_, j) => { const text = happened(s, j), more = s.events[j] ? notes(s.events[j]) : []; return { text, alerts: more, change: !!text || more.length > 0 }; });
+    if (other.some((c) => c.text || c.alerts.length)) rows.push({ dim: null, cells: other });
+    return { step: s, rows };
+  });
+}
+function courseTable() {
+  const list = course(), small = (text, label, onclick, more = {}) => { const b = el('button', { type: 'button', className: 'mini', onclick, title: label, ...more }, text); b.setAttribute('aria-label', label); return b; };
+  const head = el('tr', {}, el('th', { scope: 'col', className: 'what' }, t('c_step')), ...versions.map((v, i) => {
+    const left = small('←', t('earlier', { v: i + 1 }), () => move(i, -1), { disabled: i === 0 }), right = small('→', t('later', { v: i + 1 }), () => move(i, 1), { disabled: i === versions.length - 1 });
+    (i === 0 ? right : left).dataset.move = i;
+    return el('th', { scope: 'col' }, el('span', { className: 'vnum' }, t('version', { n: i + 1 })), el('span', { className: 'vname' }, v.name),
+      el('span', { className: 'row' }, left, right, small('×', t('takeOut', { v: i + 1 }), () => remove(i))),
+      ...(i ? [el('button', { type: 'button', className: 'link', onclick: () => pair(versions[i - 1], v) }, t('beside2', { a: i, b: i + 1 }))] : []));
+  }));
+  const bodies = list.map(({ step, rows }) => el('tbody', {},
+    el('tr', { className: 'name' }, el('th', { scope: 'rowgroup', colSpan: versions.length + 1 }, el('span', {}, stepName(step)))),
+    ...rows.map((r) => el('tr', {}, el('th', { scope: 'row', className: 'what' }, r.dim ? dimName(r.dim) : t('stepItself')), ...r.cells.map((c) => el('td', { className: c.change ? 'turn' : '' },
+      ...(c.text ? [el('span', { className: r.dim ? 'num' : '' }, c.text)] : []),
+      ...(c.back >= 0 ? [el('span', { className: 'note' }, t('asIn', { n: c.back + 1 }))] : []),
+      ...(c.alerts || []).map((x) => el('span', { className: 'note warn' }, x))))))));
+  const table = el('table', {}, el('thead', {}, head), ...bodies);
+  table.style.setProperty('--n', versions.length);
+  const box = el('div', { className: 'course', tabIndex: 0, role: 'region' }, table);
+  box.setAttribute('aria-label', t('show_course'));
+  return list.length ? [box] : [box, el('p', { className: 'empty' }, t('none'))];
+}
+
+// ---------- the page ----------
+function sheet() {
+  const wanted = (r) => show === 'all' || (show === 'check' ? r.check : r.type !== 'same');
+  const out = [];
+  let fold = [];
+  const close = (next) => {
+    if (!fold.length) return;
+    const rows = fold, key = `${show}${rows[0].index}`;
+    fold = [];
+    if (opened.has(key)) { out.push(...rows.map((x) => row(x.r))); return; }
+    // The heading above the next change stays visible.
+    let head = -1;
+    if (next) rows.forEach((x, i) => { if (x.r.type === 'same' && x.r.new.heading) head = i; });
+    const hidden = rows.length - (head >= 0 ? 1 : 0), clean = rows.every((x) => x.r.type === 'same');
+    if (head >= 0 && hidden === 0) { out.push(row(rows[0].r)); return; }
+    const b = el('button', { type: 'button', onclick: () => { opened.add(key); sheetOut(); } }, t(`${clean ? 'skipped' : 'hidden'}_${hidden === 1 ? 1 : 'n'}`, { n: num(hidden) }));
+    out.push(el('div', { className: 'cols fold' }, el('div', { className: 'old' }), el('div', { className: 'spine' }, b), el('div', { className: 'new' })));
+    if (head >= 0) out.push(row(rows[head].r));
+  };
+  result.rows.forEach((r, index) => { if (wanted(r)) { close(true); out.push(row(r)); } else fold.push({ r, index }); });
+  if (!out.length && show === 'check') return [el('p', { className: 'empty' }, t(result.different ? 'nothingHere' : 'none'))];
+  close(false);
+  return out;
+}
+function sheetOut() { $('sheet').replaceChildren(...(!result ? [] : show === 'course' ? courseTable() : sheet())); }
+
+function render() { // also called by kit.js at the start and after a change of language
+  const any = docs.old || docs.new;
+  $('start').hidden = !!result;
+  $('work').hidden = !result;
+  $('privacy').hidden = !!result;
+  $('example').hidden = $('example3').hidden = !!any;
+  $('add').hidden = !result;
+  $('swap').hidden = !any || versions.length > 2;
+  $('slots').hidden = show === 'course' && !!result;
+  $('clear').disabled = !any;
+  $('slots').className = `cols${result ? ' small' : ''}`;
+  $('status').textContent = message ? t(...message) : '';
+  $('addText').placeholder = t('pasteLabel');
+  $('addText').setAttribute('aria-label', t('pasteLabel'));
+  for (const s of ['old', 'new']) {
+    const many = !!steps;
+    $(`${s}Name`).textContent = many ? '' : docs[s]?.name || '';
+    $(`${s}Pick`).hidden = !many;
+    $(`${s}Pick`).replaceChildren(...versions.map((v, i) => el('option', { value: i, disabled: v === docs[s === 'old' ? 'new' : 'old'], selected: v === docs[s] }, `${i + 1}. ${v.name}`)));
+    $(`${s}Choose`).textContent = t(docs[s] ? 'other_file' : 'choose');
+    $(`${s}Text`).setAttribute('aria-label', t('pasteLabel'));
+    $(`${s}Text`).placeholder = t('pasteLabel');
+  }
+  sheetOut();
+  if (!result) return;
+  if (show === 'course') return renderCourse();
+  const n = result.amounts;
+  $('verdict').textContent = !result.different ? t('none') : t(n === 0 ? 'amounts_0' : n === 1 ? 'amounts_1' : 'amounts_n', { n: num(n) });
+  const parts = ['changed', 'added', 'removed', 'moved'].filter((k) => result[k]).map((k) => t(`${k}_n`, { n: num(result[k]) }));
+  $('lines').textContent = parts.length ? `${t('linesIntro')} ${parts.join(', ')}.` : '';
+  const [a, b] = [docs.old.pictures, docs.new.pictures], onlyA = a.filter((x) => !b.includes(x)).length, onlyB = b.filter((x) => !a.includes(x)).length;
+  $('figures').hidden = !(onlyA + onlyB);
+  $('figures').textContent = t('figures', { a: onlyA, b: onlyB });
+  modes();
+}
+function renderCourse() {
+  const changed = steps.filter((s) => s.different);
+  $('verdict').textContent = t(changed.length === 1 ? 'course_1' : 'course_n', { n: num(changed.length), v: num(versions.length) });
+  $('lines').textContent = t('courseIntro');
+  const sets = new Set(versions.map((v) => [...v.pictures].sort().join('|')));
+  $('figures').hidden = sets.size < 2;
+  $('figures').textContent = t('figuresMany');
+  modes();
+}
+function modes() {
+  $('show').setAttribute('aria-label', t('show'));
+  $('show').replaceChildren(...[...(steps ? [['course', null]] : []), ['check', result.check], ['different', result.different], ['all', null]].map(([k, c]) => {
+    const btn = el('button', { type: 'button', onclick: () => { show = k; render(); $('show').querySelector('[aria-pressed=true]').focus(); } }, t('show_' + k) + (c === null ? '' : ` (${num(c)})`));
+    btn.setAttribute('aria-pressed', show === k);
+    return btn;
+  }));
+}
+
+function csv() {
+  if (show === 'course') {
+    const cell = (c) => [c.text, ...(c.back >= 0 ? [t('asIn', { n: c.back + 1 })] : []), ...(c.alerts || [])].filter(Boolean).join('; ');
+    return Kit.toCsv([[t('c_step'), t('c_what'), ...versions.map((v, i) => `${i + 1}. ${v.name}`)], ...course().flatMap(({ step, rows }) => rows.map((r) => [stepName(step), r.dim ? dimName(r.dim) : t('stepItself'), ...r.cells.map(cell)]))], lang);
+  }
+  const text = (l) => (l ? l.cells.join(' | ') : ''), out = [];
+  for (const r of result.rows) {
+    if (r.type === 'same') continue;
+    const line = (what, from, to, note) => out.push([t({ added: 'isAdded', removed: 'isRemoved', moved: 'isMoved', changed: 'isChanged' }[r.type]), r.old?.label || '', r.new?.label || '', what, from, to, note, text(r.old), text(r.new)]);
+    for (const c of r.amounts) line(dimName(c.dim), c.from ? said(c.from) : '', c.to ? said(c.to) : '', [effect(c), ...doubts(c)].filter(Boolean).join('; '));
+    for (const n of r.notation) line(dimName(n.to.dim), said(n.from), said(n.to), t('sameAmount'));
+    for (const x of notes(r)) line('', '', '', x);
+    if (!r.amounts.length && !r.notation.length && !notes(r).length) line('', '', '', r.renumbered ? t('renumbered') : '');
+  }
+  return Kit.toCsv([['type', 'oldStep', 'newStep', 'what', 'from', 'to', 'note', 'oldText', 'newText'].map((k) => t('c_' + k)), ...out], lang);
+}
+
+// ---------- buttons ----------
+const example = (...names) => {
+  versions = names.map((k) => { const e = Example[lang][k]; return { name: e.name, lines: Calc.fromText(e.text), pictures: [] }; });
+  ends();
+  isExample = true;
+  message = null;
+  compare();
+};
+$('example').onclick = () => example('old', 'new');
+$('example3').onclick = () => example('old', 'new', 'third');
+$('swap').onclick = () => { [docs.old, docs.new] = [docs.new, docs.old]; versions.reverse(); sorted = false; message = null; compare(); };
+for (const s of ['old', 'new']) $(`${s}Pick`).onchange = (e) => pair(...(s === 'old' ? [versions[e.target.value], docs.new] : [docs.old, versions[e.target.value]]));
+$('save').onclick = () => download(t('outFile'), csv());
+$('print').onclick = () => print();
+for (const s of ['old', 'new', 'add']) {
+  $(`${s}Paste`).onclick = () => { const box = $(`${s}Box`); box.hidden = !box.hidden; $(`${s}Paste`).setAttribute('aria-expanded', !box.hidden); if (!box.hidden) $(`${s}Text`).focus(); };
+  $(`${s}Text`).oninput = () => seal(); // pasted text is private too
+  $(`${s}Use`).onclick = () => {
+    const lines = Calc.fromText($(`${s}Text`).value);
+    if (!lines.length) { $(`${s}Text`).focus(); return; }
+    if (isExample) drop();
+    sorted = false;
+    place({ name: t('pasted'), lines, pictures: [] }, s === 'add' ? null : s);
+    if (s === 'add') { $('addText').value = ''; if (versions.length > 1) ends(); }
+    message = null;
+    $(`${s}Box`).hidden = true;
+    $(`${s}Paste`).setAttribute('aria-expanded', false);
+    compare();
+  };
+}
+// kit.js handles the files; these only remember which side they were meant for.
+$('files').addEventListener('change', () => { side = 'old'; }, true);
+$('files2').onchange = async (e) => { const list = [...e.target.files]; e.target.value = ''; if (list.length) { seal(); side = 'new'; await open(list); } };
+$('files3').onchange = async (e) => { const list = [...e.target.files]; e.target.value = ''; if (list.length) { seal(); await open(list); } };
+addEventListener('drop', (e) => { side = e.target.closest?.('[data-side]')?.dataset.side || null; }, true);
+onFiles(open);
+start();
+</script>
+</body>
+</html>

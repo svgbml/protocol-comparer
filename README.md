@@ -6,6 +6,8 @@ Laat zien wat er tussen twee of meer versies van een labprotocol is veranderd, m
 
 <!-- screenshots:start -->
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png"><img src="docs/screenshots/overview.png" alt="Twee versies van een verzonnen protocol naast elkaar, met de veranderde hoeveelheden in de middelste kolom" width="1200"></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/versions-dark.png"><img src="docs/screenshots/versions.png" alt="Drie versies van een verzonnen protocol, met per stap hoe de hoeveelheden zijn verlopen" width="1200"></picture>
 <!-- screenshots:end -->
 
 ## Gebruiken

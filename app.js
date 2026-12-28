@@ -1,6 +1,8 @@
 'use strict';
 // The screen. kit.js supplies $, el, t, num, download, readText, onFiles, seal and start.
-const docs = { old: null, new: null }; // { name, lines, date, pictures }
+const docs = { old: null, new: null }; // the two that stand side by side: { name, lines, date, pictures }
+let versions = []; // all of them, oldest first; docs.old and docs.new are two of these
+let steps = null, sorted = true; // steps: Calc.history, from three versions on. sorted: false once the person chose an order
 let result = null, show = 'check', message = null, side = null, isExample = false;
 const opened = new Set(); // folded stretches that are opened
 
@@ -20,31 +22,60 @@ async function read(file) {
   if (!doc.lines.length) throw Object.assign(new Error('empty'), { code: 'empty' });
   return { ...doc, name: file.name, date: doc.date || file.lastModified };
 }
+const drop = () => { docs.old = docs.new = null; versions = []; isExample = false; sorted = true; };
+// Puts a version on one side, or adds it to the row when no side is meant.
+function place(doc, at) {
+  if (!at && docs.old && docs.new) versions.push(doc);
+  else {
+    at ||= docs.old && !docs.new ? 'new' : 'old';
+    const i = versions.indexOf(docs[at]);
+    if (i >= 0) versions[i] = doc; else if (at === 'old') versions.unshift(doc); else versions.push(doc);
+    docs[at] = doc;
+  }
+}
 async function open(files) {
   const at = side;
   side = null;
-  if (isExample) { docs.old = docs.new = null; isExample = false; }
+  if (isExample) drop();
   message = null;
   const got = [];
-  for (const f of files.slice(0, 2)) {
+  for (const f of files) {
     try { got.push(await read(f)); } catch (e) { message = [`bad_${['oldDoc', 'notDocx', 'pdf', 'damaged', 'empty'].includes(e.code) ? e.code : 'damaged'}`, { name: f.name }]; }
   }
-  if (got.length === 2) {
-    got.sort((a, b) => a.date - b.date);
-    [docs.old, docs.new] = got;
-    message = ['order'];
-  } else if (got.length) docs[at || (docs.old && !docs.new ? 'new' : 'old')] = got[0];
+  if (!got.length) { render(); return; }
+  got.sort((a, b) => a.date - b.date);
+  const before = versions.length;
+  if (got.length === 1) place(got[0], at); else versions.push(...got);
+  // Dates decide the order, unless the person placed the versions, or one of them has no date.
+  if (got.length === 1 && before < 2) sorted = false;
+  else if (sorted && !(got.length === 1 && at) && versions.every((v) => v.date)) { versions.sort((a, b) => a.date - b.date); message ||= [versions.length > 2 ? 'orderMany' : 'order']; }
+  if (versions.length > before && versions.length > 1) ends();
   compare();
 }
-function compare() {
-  result = null;
+const ends = () => { docs.old = versions[0]; docs.new = versions[versions.length - 1]; };
+function compare(view) {
+  result = steps = null;
   opened.clear();
   if (docs.old && docs.new) {
-    try { result = Calc.compare(docs.old.lines, docs.new.lines); } catch (e) { if (e.code !== 'tooLong') throw e; message = ['bad_tooLong']; }
-    if (result) show = result.check ? 'check' : 'different';
+    try {
+      result = Calc.compare(docs.old.lines, docs.new.lines);
+      if (versions.length > 2) steps = Calc.history(versions.map((v) => v.lines));
+    } catch (e) { if (e.code !== 'tooLong') throw e; message = ['bad_tooLong']; result = null; }
+    if (result) show = view === 'pair' || !steps ? (result.check ? 'check' : 'different') : 'course';
   } else if (!message && (docs.old || docs.new)) message = ['needOther'];
   render();
 }
+function pair(a, b) { docs.old = a; docs.new = b; message = null; compare('pair'); }
+function move(i, by) {
+  const [v] = versions.splice(i, 1);
+  versions.splice(i + by, 0, v);
+  sorted = false;
+  message = null;
+  ends();
+  compare();
+  $('sheet').querySelector(`[data-move="${i + by}"]`)?.focus();
+}
+function remove(i) { versions.splice(i, 1); message = null; ends(); compare(); }
 
 // ---------- pieces of a row ----------
 const SHOWN = ['volume', 'mass', 'time', 'temp', 'rcf', 'rpm', 'molar', 'percent', 'times', 'cycles', 'ratio', 'ph', 'number'];
@@ -106,6 +137,49 @@ const row = (r) => el('article', { className: `cols line ${r.type}` },
   el('div', { className: 'spine' }, ...middle(r)),
   el('div', { className: 'new' }, ...(r.new ? [sideText(r.new, r, 'new')] : [])));
 
+// ---------- three or more versions ----------
+// What to say about a step in one version, apart from its amounts.
+function happened(s, j) {
+  const e = s.events[j];
+  if (!e) return '';
+  const kind = { added: 'isAdded', removed: 'isRemoved', moved: 'isMoved', returned: 'isBack' }[e.type];
+  return kind ? t(kind) : e.type === 'changed' && e.changed && !e.amounts.length ? t(e.renumbered ? 'renumbered' : 'textOnly') : '';
+}
+const stepName = (s) => { const l = s.lines[s.last]; return [l.label, l.cells.filter(Boolean).join(', ')].filter(Boolean).join(' '); };
+// -> per changed step: its rows, each with one cell per version
+function course() {
+  return steps.filter((s) => s.different).map((s) => {
+    const rows = s.tracks.map((x) => ({ dim: x.find(Boolean).dim, cells: x.map((k, j) => {
+      const p = x[j - 1], change = j > 0 && !!s.lines[j] && !!s.lines[j - 1] && (k?.key !== p?.key), back = change && k ? x.findIndex((y, i) => i < j && y?.key === k.key) : -1;
+      return { text: k ? said(k) : s.lines[j] ? t('notThere') : '', change, back, alerts: change ? (s.events[j]?.amounts || []).filter((c) => (k ? c.to === k : c.from === p)).flatMap(doubts) : [] };
+    }) }));
+    const other = versions.map((_, j) => { const text = happened(s, j), more = s.events[j] ? notes(s.events[j]) : []; return { text, alerts: more, change: !!text || more.length > 0 }; });
+    if (other.some((c) => c.text || c.alerts.length)) rows.push({ dim: null, cells: other });
+    return { step: s, rows };
+  });
+}
+function courseTable() {
+  const list = course(), small = (text, label, onclick, more = {}) => { const b = el('button', { type: 'button', className: 'mini', onclick, title: label, ...more }, text); b.setAttribute('aria-label', label); return b; };
+  const head = el('tr', {}, el('th', { scope: 'col', className: 'what' }, t('c_step')), ...versions.map((v, i) => {
+    const left = small('←', t('earlier', { v: i + 1 }), () => move(i, -1), { disabled: i === 0 }), right = small('→', t('later', { v: i + 1 }), () => move(i, 1), { disabled: i === versions.length - 1 });
+    (i === 0 ? right : left).dataset.move = i;
+    return el('th', { scope: 'col' }, el('span', { className: 'vnum' }, t('version', { n: i + 1 })), el('span', { className: 'vname' }, v.name),
+      el('span', { className: 'row' }, left, right, small('×', t('takeOut', { v: i + 1 }), () => remove(i))),
+      ...(i ? [el('button', { type: 'button', className: 'link', onclick: () => pair(versions[i - 1], v) }, t('beside2', { a: i, b: i + 1 }))] : []));
+  }));
+  const bodies = list.map(({ step, rows }) => el('tbody', {},
+    el('tr', { className: 'name' }, el('th', { scope: 'rowgroup', colSpan: versions.length + 1 }, el('span', {}, stepName(step)))),
+    ...rows.map((r) => el('tr', {}, el('th', { scope: 'row', className: 'what' }, r.dim ? dimName(r.dim) : t('stepItself')), ...r.cells.map((c) => el('td', { className: c.change ? 'turn' : '' },
+      ...(c.text ? [el('span', { className: r.dim ? 'num' : '' }, c.text)] : []),
+      ...(c.back >= 0 ? [el('span', { className: 'note' }, t('asIn', { n: c.back + 1 }))] : []),
+      ...(c.alerts || []).map((x) => el('span', { className: 'note warn' }, x))))))));
+  const table = el('table', {}, el('thead', {}, head), ...bodies);
+  table.style.setProperty('--n', versions.length);
+  const box = el('div', { className: 'course', tabIndex: 0, role: 'region' }, table);
+  box.setAttribute('aria-label', t('show_course'));
+  return list.length ? [box] : [box, el('p', { className: 'empty' }, t('none'))];
+}
+
 // ---------- the page ----------
 function sheet() {
   const wanted = (r) => show === 'all' || (show === 'check' ? r.check : r.type !== 'same');
@@ -130,26 +204,34 @@ function sheet() {
   close(false);
   return out;
 }
-function sheetOut() { $('sheet').replaceChildren(...(result ? sheet() : [])); }
+function sheetOut() { $('sheet').replaceChildren(...(!result ? [] : show === 'course' ? courseTable() : sheet())); }
 
 function render() { // also called by kit.js at the start and after a change of language
   const any = docs.old || docs.new;
   $('start').hidden = !!result;
   $('work').hidden = !result;
   $('privacy').hidden = !!result;
-  $('example').hidden = !!any;
-  $('swap').hidden = !any;
+  $('example').hidden = $('example3').hidden = !!any;
+  $('add').hidden = !result;
+  $('swap').hidden = !any || versions.length > 2;
+  $('slots').hidden = show === 'course' && !!result;
   $('clear').disabled = !any;
   $('slots').className = `cols${result ? ' small' : ''}`;
   $('status').textContent = message ? t(...message) : '';
+  $('addText').placeholder = t('pasteLabel');
+  $('addText').setAttribute('aria-label', t('pasteLabel'));
   for (const s of ['old', 'new']) {
-    $(`${s}Name`).textContent = docs[s]?.name || '';
+    const many = !!steps;
+    $(`${s}Name`).textContent = many ? '' : docs[s]?.name || '';
+    $(`${s}Pick`).hidden = !many;
+    $(`${s}Pick`).replaceChildren(...versions.map((v, i) => el('option', { value: i, disabled: v === docs[s === 'old' ? 'new' : 'old'], selected: v === docs[s] }, `${i + 1}. ${v.name}`)));
     $(`${s}Choose`).textContent = t(docs[s] ? 'other_file' : 'choose');
     $(`${s}Text`).setAttribute('aria-label', t('pasteLabel'));
     $(`${s}Text`).placeholder = t('pasteLabel');
   }
   sheetOut();
   if (!result) return;
+  if (show === 'course') return renderCourse();
   const n = result.amounts;
   $('verdict').textContent = !result.different ? t('none') : t(n === 0 ? 'amounts_0' : n === 1 ? 'amounts_1' : 'amounts_n', { n: num(n) });
   const parts = ['changed', 'added', 'removed', 'moved'].filter((k) => result[k]).map((k) => t(`${k}_n`, { n: num(result[k]) }));
@@ -157,8 +239,20 @@ function render() { // also called by kit.js at the start and after a change of 
   const [a, b] = [docs.old.pictures, docs.new.pictures], onlyA = a.filter((x) => !b.includes(x)).length, onlyB = b.filter((x) => !a.includes(x)).length;
   $('figures').hidden = !(onlyA + onlyB);
   $('figures').textContent = t('figures', { a: onlyA, b: onlyB });
+  modes();
+}
+function renderCourse() {
+  const changed = steps.filter((s) => s.different);
+  $('verdict').textContent = t(changed.length === 1 ? 'course_1' : 'course_n', { n: num(changed.length), v: num(versions.length) });
+  $('lines').textContent = t('courseIntro');
+  const sets = new Set(versions.map((v) => [...v.pictures].sort().join('|')));
+  $('figures').hidden = sets.size < 2;
+  $('figures').textContent = t('figuresMany');
+  modes();
+}
+function modes() {
   $('show').setAttribute('aria-label', t('show'));
-  $('show').replaceChildren(...[['check', result.check], ['different', result.different], ['all', null]].map(([k, c]) => {
+  $('show').replaceChildren(...[...(steps ? [['course', null]] : []), ['check', result.check], ['different', result.different], ['all', null]].map(([k, c]) => {
     const btn = el('button', { type: 'button', onclick: () => { show = k; render(); $('show').querySelector('[aria-pressed=true]').focus(); } }, t('show_' + k) + (c === null ? '' : ` (${num(c)})`));
     btn.setAttribute('aria-pressed', show === k);
     return btn;
@@ -166,6 +260,10 @@ function render() { // also called by kit.js at the start and after a change of 
 }
 
 function csv() {
+  if (show === 'course') {
+    const cell = (c) => [c.text, ...(c.back >= 0 ? [t('asIn', { n: c.back + 1 })] : []), ...(c.alerts || [])].filter(Boolean).join('; ');
+    return Kit.toCsv([[t('c_step'), t('c_what'), ...versions.map((v, i) => `${i + 1}. ${v.name}`)], ...course().flatMap(({ step, rows }) => rows.map((r) => [stepName(step), r.dim ? dimName(r.dim) : t('stepItself'), ...r.cells.map(cell)]))], lang);
+  }
   const text = (l) => (l ? l.cells.join(' | ') : ''), out = [];
   for (const r of result.rows) {
     if (r.type === 'same') continue;
@@ -179,23 +277,29 @@ function csv() {
 }
 
 // ---------- buttons ----------
-$('example').onclick = () => {
-  for (const s of ['old', 'new']) { const e = Example[lang][s]; docs[s] = { name: e.name, lines: Calc.fromText(e.text), pictures: [] }; }
+const example = (...names) => {
+  versions = names.map((k) => { const e = Example[lang][k]; return { name: e.name, lines: Calc.fromText(e.text), pictures: [] }; });
+  ends();
   isExample = true;
   message = null;
   compare();
 };
-$('swap').onclick = () => { [docs.old, docs.new] = [docs.new, docs.old]; message = null; compare(); };
+$('example').onclick = () => example('old', 'new');
+$('example3').onclick = () => example('old', 'new', 'third');
+$('swap').onclick = () => { [docs.old, docs.new] = [docs.new, docs.old]; versions.reverse(); sorted = false; message = null; compare(); };
+for (const s of ['old', 'new']) $(`${s}Pick`).onchange = (e) => pair(...(s === 'old' ? [versions[e.target.value], docs.new] : [docs.old, versions[e.target.value]]));
 $('save').onclick = () => download(t('outFile'), csv());
 $('print').onclick = () => print();
-for (const s of ['old', 'new']) {
+for (const s of ['old', 'new', 'add']) {
   $(`${s}Paste`).onclick = () => { const box = $(`${s}Box`); box.hidden = !box.hidden; $(`${s}Paste`).setAttribute('aria-expanded', !box.hidden); if (!box.hidden) $(`${s}Text`).focus(); };
   $(`${s}Text`).oninput = () => seal(); // pasted text is private too
   $(`${s}Use`).onclick = () => {
     const lines = Calc.fromText($(`${s}Text`).value);
     if (!lines.length) { $(`${s}Text`).focus(); return; }
-    if (isExample) { docs.old = docs.new = null; isExample = false; }
-    docs[s] = { name: t('pasted'), lines, pictures: [] };
+    if (isExample) drop();
+    sorted = false;
+    place({ name: t('pasted'), lines, pictures: [] }, s === 'add' ? null : s);
+    if (s === 'add') { $('addText').value = ''; if (versions.length > 1) ends(); }
     message = null;
     $(`${s}Box`).hidden = true;
     $(`${s}Paste`).setAttribute('aria-expanded', false);
@@ -205,6 +309,7 @@ for (const s of ['old', 'new']) {
 // kit.js handles the files; these only remember which side they were meant for.
 $('files').addEventListener('change', () => { side = 'old'; }, true);
 $('files2').onchange = async (e) => { const list = [...e.target.files]; e.target.value = ''; if (list.length) { seal(); side = 'new'; await open(list); } };
+$('files3').onchange = async (e) => { const list = [...e.target.files]; e.target.value = ''; if (list.length) { seal(); await open(list); } };
 addEventListener('drop', (e) => { side = e.target.closest?.('[data-side]')?.dataset.side || null; }, true);
 onFiles(open);
 start();

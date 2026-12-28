@@ -96,6 +96,34 @@ del.amount, ins.amount { font-weight:700 }
 .fold button { width:100%; border-color:transparent; background:none; font-size:.9375rem; text-decoration:underline; text-underline-offset:3px }
 .empty { background:var(--paper); padding:1.5rem }
 
+#add { display:grid; gap:.5rem; padding-bottom:1rem }
+.slot select { width:100%; min-width:0 }
+/* All versions: the versions run from left to right, a changed value lights up. */
+.course { overflow-x:auto; background:var(--paper) }
+.course table { border-collapse:collapse; table-layout:fixed; width:max(100%, 9rem + var(--n) * 11.5rem) }
+.course th, .course td { text-align:left; vertical-align:top; padding:.5rem 1rem; overflow-wrap:anywhere }
+.course thead th { background:var(--spine); color:var(--spine-ink); font-weight:400; padding-block:.9rem }
+.course .what { position:sticky; left:0; z-index:1; width:9rem; background:var(--paper); color:var(--soft); font-weight:400 }
+.course thead .what { background:var(--spine); color:var(--spine-ink) }
+.vnum { display:block; font-family:var(--head); font-variant-numeric:lining-nums; font-size:1.15rem; font-weight:700 }
+.vname { display:block; color:var(--spine-soft); margin-bottom:.5rem }
+.course thead button { background:var(--spine-2); border-color:var(--spine-soft); color:var(--spine-ink) }
+.course thead button:disabled { opacity:.45 }
+.course thead .link { background:none; border-color:transparent; padding-inline:0; text-align:left }
+.course .mini { min-width:44px; padding:0 }
+.course .row { gap:.35rem }
+.course tbody { border-top:1px solid var(--line) }
+.course .name th { font-weight:600; padding-top:.8rem }
+.course .name span { position:sticky; left:1rem; display:inline-block; max-width:min(70ch, 80vw) }
+.course tbody tr:last-child > * { padding-bottom:.9rem }
+.course td { color:var(--soft) }
+.course .turn { background:var(--is-wash); color:var(--is) }
+.num { font-family:var(--head); font-variant-numeric:lining-nums; font-size:1.15rem }
+.turn .num { font-weight:700 }
+.note { display:block; font-size:.9375rem; line-height:1.35 }
+.turn .note { color:var(--ink) }
+.turn .note.warn { color:var(--alert-ink) }
+
 #hint { position:fixed; inset:0; z-index:2; display:grid; place-items:center; background:rgba(38,43,77,.9); color:#fff; font:700 2rem var(--head); pointer-events:none }
 dialog { border:0; border-radius:4px; padding:1.5rem; max-width:min(44rem,92vw); color:var(--ink); background:var(--paper) }
 dialog::backdrop { background:rgba(10,12,22,.7) }
@@ -106,6 +134,7 @@ dialog form { margin-top:1rem }
 .check input { width:1.2rem; height:1.2rem }
 
 @media (max-width:800px) {
+  .course .what { width:7rem; padding-inline:.6rem }
   .cols { grid-template-columns:minmax(0,1fr) }
   .slot { min-height:0; padding:1rem }
   .line { margin-top:.75rem }
@@ -117,7 +146,7 @@ dialog form { margin-top:1rem }
 }
 @media print {
   :root { color-scheme:light !important }
-  .tools, #update, .bar, #status, .slot .row, .paste, .mid button { display:none !important }
+  .tools, #update, .bar, #add, .course thead button, #status, .slot .row, .paste, .mid button { display:none !important }
   body { background:#fff; font-size:10.5pt }
   main { max-width:none; padding:0 }
   .cols { grid-template-columns:1fr 12rem 1fr }

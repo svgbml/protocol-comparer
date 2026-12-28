@@ -96,3 +96,8 @@ Water	9.5
 DNA	2	` },
   },
 };
+// A third version, for comparing more than two: one mistake of version 2 is corrected and one amount changes again.
+for (const [lang, name, swaps] of [
+  ['nl', 'DNA-isolatie v3 (verzonnen)', [['25 µl proteïnase', '30 µl proteïnase'], ['Herhaal stap 7', 'Herhaal stap 8'], ['Elueer met 5 µl', 'Elueer met 50 µl']]],
+  ['en', 'DNA extraction v3 (invented)', [['25 µl proteinase', '30 µl proteinase'], ['Repeat step 7', 'Repeat step 8'], ['Elute with 5 µl', 'Elute with 50 µl']]],
+]) Example[lang].third = { name, text: swaps.reduce((s, [a, b]) => s.replace(a, b), Example[lang].new.text) };

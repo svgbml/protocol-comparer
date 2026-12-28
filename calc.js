@@ -312,9 +312,9 @@ const Calc = (() => {
     return c;
   }
   function inside(x, y) {
-    const ops = diff(x.toks, y.toks), amounts = [], notation = [], refs = [], left = [], extra = [];
+    const ops = diff(x.toks, y.toks), kept = [], amounts = [], notation = [], refs = [], left = [], extra = [];
     for (const o of ops) {
-      if (o.same) { for (const [p, q] of o.same) if (p.type === 'amount' && (p.unit || '') !== (q.unit || '')) notation.push({ from: p, to: q }); continue; }
+      if (o.same) { for (const [p, q] of o.same) if (p.type === 'amount') { kept.push([p, q]); if ((p.unit || '') !== (q.unit || '')) notation.push({ from: p, to: q }); } continue; }
       const del = o.del.filter((k) => k.type === 'amount'), ins = o.ins.filter((k) => k.type === 'amount');
       const r1 = o.del.filter((k) => k.type === 'ref'), r2 = o.ins.filter((k) => k.type === 'ref');
       while (r1.length && r2.length) refs.push([r1.shift(), r2.shift()]);
@@ -329,7 +329,7 @@ const Calc = (() => {
       const q = extra.find((k) => (same ? k.key === p.key : k.dim === p.dim));
       if (!q) continue;
       if (!same) amounts.push(change(p, q));
-      else { const [a1, a0] = near(x.toks, p), [b1, b0] = near(y.toks, q); if (!(a1 && a1 === b1) && !(a0 && a0 === b0)) shifted.push(q); }
+      else { kept.push([p, q]); const [a1, a0] = near(x.toks, p), [b1, b0] = near(y.toks, q); if (!(a1 && a1 === b1) && !(a0 && a0 === b0)) shifted.push(q); }
       left.splice(left.indexOf(p), 1); extra.splice(extra.indexOf(q), 1);
     }
     amounts.push(...left.map((p) => change(p, null)), ...extra.map((q) => change(null, q)));
@@ -342,12 +342,13 @@ const Calc = (() => {
     const nots = (toks) => toks.filter((k) => k.type === 'word' && NOT.has(tidy(k.text).toLowerCase())).map((k) => k.text.toLowerCase());
     const n1 = nots(x.toks), n2 = nots(y.toks);
     const not = [...n2.filter((w) => !n1.includes(w)).map((word) => ({ word, added: true })), ...n1.filter((w) => !n2.includes(w)).map((word) => ({ word, added: false }))];
-    return { ops, amounts, notation, refs, shifted, beside: x.table ? beside.slice(0, 1) : beside, not: n1.length !== n2.length ? not : [] };
+    return { ops, kept, amounts, notation, refs, shifted, beside: x.table ? beside.slice(0, 1) : beside, not: n1.length !== n2.length ? not : [] };
   }
 
   // ---------- everything together ----------
-  function compare(oldLines, newLines) {
-    const A = prepare(oldLines), B = prepare(newLines), { pair, moved } = align(A, B), from = new Map([...pair].map(([i, j]) => [j, i]));
+  const compare = (oldLines, newLines) => pairwise(prepare(oldLines), prepare(newLines));
+  function pairwise(A, B) {
+    const { pair, moved } = align(A, B), from = new Map([...pair].map(([i, j]) => [j, i]));
     // Where did the old step with this number go? null: unknown, '' : removed, otherwise its new number.
     const nowAt = (number, line) => {
       let c = A.filter((l) => l.number === number && !l.heading);
@@ -375,6 +376,47 @@ const Calc = (() => {
     return { rows, amounts: rows.reduce((s, r) => s + r.amounts.length, 0), added: count('added'), removed: count('removed'), moved: count('moved'), changed: count('changed'),
       check: rows.filter((r) => r.check).length, different: rows.filter((r) => r.type !== 'same').length };
   }
-  return { compare, fromBlocks, fromText, tokens, decimalSign };
+  // Three or more versions: follows every step, and every amount in it, from the first version to the last.
+  // -> [{ lines: [line or null per version], events: [what happened per version], tracks: [[amount or null per version]...] }]
+  function history(versions) {
+    const V = versions.map(prepare), n = V.length, blank = (v) => Array.from({ length: n }, () => v);
+    const begin = (line, j) => { const s = { lines: blank(null), events: blank(null), tracks: [], last: j }; s.lines[j] = line; s.tracks = line.toks.filter((k) => k.type === 'amount').map((k) => { const x = blank(null); x[j] = k; return x; }); return s; };
+    let steps = V[0].map((l) => begin(l, 0));
+    for (let j = 1; j < n; j++) {
+      const byOld = new Map(steps.filter((s) => s.last === j - 1).map((s) => [s.lines[j - 1].index, s])), order = [];
+      const ended = steps.filter((s) => s.last < j - 1), result = pairwise(V[j - 1], V[j]);
+      // continues step s, last seen in version i, with a line of version j
+      const go = (s, i, row) => {
+        for (const [p, q] of [...row.kept, ...row.amounts.filter((c) => c.from && c.to).map((c) => [c.from, c.to])]) { const x = s.tracks.find((y) => y[i] === p); if (x) x[j] = q; }
+        const linked = new Set(s.tracks.map((x) => x[j]));
+        for (const k of row.new.toks) if (k.type === 'amount' && !linked.has(k)) { // an amount that came back continues its old row
+          const old = s.tracks.find((x) => !x[j] && !x[i] && x.some((y) => y?.key === k.key)), x = old || blank(null);
+          x[j] = k;
+          if (!old) s.tracks.push(x);
+        }
+        s.lines[j] = row.new; s.events[j] = row; s.last = j;
+      };
+      for (const row of result.rows) {
+        if (row.type === 'added') {
+          let best = null, score = MOVED;
+          for (const s of ended) if (s.last < j - 1) { const x = alike(s.lines[s.last], row.new); if (x >= score && s.lines[s.last].like.n >= 3) { best = s; score = x; } }
+          if (best) { const i = best.last, d = inside(best.lines[i], row.new); go(best, i, { type: 'returned', old: best.lines[i], new: row.new, ...d, stale: [], changed: d.ops.some((o) => o.del) }); order.push(best); } else { const s = begin(row.new, j); s.events[j] = row; order.push(s); }
+          continue;
+        }
+        const s = byOld.get(row.old.index);
+        if (row.type === 'removed') s.events[j] = row; else go(s, j - 1, row);
+        order.push(s);
+      }
+      // Steps that ended earlier stay behind the step that they followed.
+      steps.forEach((s, i) => { if (order.includes(s)) return; let k = i - 1; while (k >= 0 && !order.includes(steps[k])) k--; order.splice(k < 0 ? 0 : order.indexOf(steps[k]) + 1, 0, s); });
+      steps = order;
+    }
+    for (const s of steps) {
+      s.tracks = s.tracks.filter((x) => new Set(x.map((k, j) => (s.lines[j] ? k?.key ?? '' : null)).filter((k) => k !== null)).size > 1);
+      s.different = s.events.some((e) => e && e.type !== 'same');
+    }
+    return steps;
+  }
+  return { compare, history, fromBlocks, fromText, tokens, decimalSign };
 })();
 globalThis.Calc = Calc;

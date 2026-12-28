@@ -39,18 +39,22 @@
       <div id="show" class="seg" role="group"></div>
       <div class="row"><button type="button" id="print" data-t="print"></button><button type="button" id="save" class="act" data-t="save"></button></div>
     </div>
+    <div id="add">
+      <div class="row"><label class="file"><span data-t="addFile"></span><input type="file" id="files3" accept=".docx,.txt,.md" multiple></label><button type="button" class="link" id="addPaste" data-t="addPaste" aria-expanded="false"></button></div>
+      <div class="paste" id="addBox" hidden><textarea id="addText" rows="7"></textarea><button type="button" class="act" id="addUse" data-t="use"></button></div>
+    </div>
   </section>
   <div class="cols" id="slots">
     <section class="slot old" data-side="old" aria-labelledby="oldTitle">
-      <h3 id="oldTitle" data-t="old"></h3><p class="name" id="oldName"></p>
+      <h3 id="oldTitle" data-t="old"></h3><p class="name" id="oldName"></p><select id="oldPick" aria-labelledby="oldTitle" hidden></select>
       <div class="row"><label class="file"><span id="oldChoose"></span><input type="file" id="files" accept=".docx,.txt,.md" multiple></label><span class="hintdrop" data-t="drop"></span>
       <button type="button" class="link" id="oldPaste" data-t="paste" aria-expanded="false"></button></div>
       <div class="paste" id="oldBox" hidden><textarea id="oldText" rows="7"></textarea><button type="button" class="act" id="oldUse" data-t="use"></button></div>
     </section>
-    <div class="spine mid"><button type="button" id="swap" data-t="swap"></button><button type="button" id="example" data-t="example"></button></div>
+    <div class="spine mid"><button type="button" id="swap" data-t="swap"></button><button type="button" id="example" data-t="example"></button><button type="button" id="example3" data-t="example3"></button></div>
     <section class="slot new" data-side="new" aria-labelledby="newTitle">
-      <h3 id="newTitle" data-t="new"></h3><p class="name" id="newName"></p>
-      <div class="row"><label class="file"><span id="newChoose"></span><input type="file" id="files2" accept=".docx,.txt,.md"></label><span class="hintdrop" data-t="drop"></span>
+      <h3 id="newTitle" data-t="new"></h3><p class="name" id="newName"></p><select id="newPick" aria-labelledby="newTitle" hidden></select>
+      <div class="row"><label class="file"><span id="newChoose"></span><input type="file" id="files2" accept=".docx,.txt,.md" multiple></label><span class="hintdrop" data-t="drop"></span>
       <button type="button" class="link" id="newPaste" data-t="paste" aria-expanded="false"></button></div>
       <div class="paste" id="newBox" hidden><textarea id="newText" rows="7"></textarea><button type="button" class="act" id="newUse" data-t="use"></button></div>
     </section>

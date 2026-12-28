@@ -1,8 +1,8 @@
 # Protocolvergelijker
 
-Laat zien wat er tussen twee versies van een labprotocol is veranderd, met extra aandacht voor hoeveelheden, tijden en temperaturen.
+Laat zien wat er tussen twee of meer versies van een labprotocol is veranderd, met extra aandacht voor hoeveelheden, tijden en temperaturen.
 
-*English: shows what changed between two versions of a lab protocol, with extra attention to amounts, times and temperatures. Use the English button at the top.*
+*English: shows what changed between two or more versions of a lab protocol, with extra attention to amounts, times and temperatures. Use the English button at the top.*
 
 <!-- screenshots:start -->
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png"><img src="docs/screenshots/overview.png" alt="Twee versies van een verzonnen protocol naast elkaar, met de veranderde hoeveelheden in de middelste kolom" width="1200"></picture>
@@ -12,7 +12,7 @@ Laat zien wat er tussen twee versies van een labprotocol is veranderd, met extra
 
 1. Download `Protocol-Comparer.html` bij [Releases](../../releases/latest).
 2. Dubbelklik op het bestand. Het opent in je browser.
-3. Kies de oude en de nieuwe versie, of sleep ze samen in het venster.
+3. Kies de oude en de nieuwe versie, of sleep alle versies samen in het venster.
 
 Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld. Het programma leest `.docx` en `.txt`. Uit een pdf kun je de tekst kopiëren en plakken.
 
@@ -23,6 +23,7 @@ Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld. Het
 - Het waarschuwt bij een factor 10 of meer, bij een toegevoegd of verdwenen “niet”, en bij een andere stof naast dezelfde hoeveelheid.
 - Het ziet wanneer “herhaal stap 7” nog naar het oude stapnummer verwijst.
 - In tabellen haalt het de eenheid uit de kolomtitel, zoals “Volume (µl)”.
+- Met drie of meer versies laat *Alle versies* per stap zien hoe elke hoeveelheid is verlopen, en wanneer een oude waarde terugkomt. Elke twee versies kun je naast elkaar zetten.
 - De lijst met verschillen kun je opslaan als CSV of afdrukken.
 
 ## Internet en updates
